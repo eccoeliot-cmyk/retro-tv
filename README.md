@@ -1,6 +1,35 @@
 # Mein Fernsehen
 
-Persönlicher, selbst planender Fernsehsender aus öffentlichen YouTube-Videos. Konzept: [KONZEPT.md](KONZEPT.md)
+**Dein eigener Fernsehsender – wie früher, nur mit dem, was dich interessiert.**
+
+Mein Fernsehen macht aus öffentlichen YouTube-Videos ein richtiges Fernsehprogramm. Du suchst nichts und scrollst nicht. Du schaltest ein, und es läuft etwas. Die App stellt ihr Programm selbst zusammen und lernt mit, was dir gefällt: was du zu Ende schaust, was du überspringst und was du bewertest.
+
+- **Zehn Sender auf den Tasten 0–9:** Hauptprogramm nach Tagesraster, Doku, Aktuell, Entdeckung, True Crime, Comedy, Film, Serien, Musik und Podcast.
+- **Lineares Fernsehen, wenn du willst:** Das Programm läuft weiter, auch wenn du pausierst. Bauchbinden, „Im Anschluss“-Banner und Eilmeldungen blenden sich ins Bild ein.
+- **Handy als Fernbedienung:** QR-Code scannen und loslegen, ohne App. Die Fernbedienung läuft im Browser, auf Wunsch als alte Fernbedienung mit grünem Display.
+- **Regie in deinen Worten:** „Heute keine Politik“ oder „mehr Dokus am Abend“. Mit einer optionalen KI auf dem eigenen PC (Qwen über LM Studio oder Ollama) versteht der Sender auch freie Wünsche und schreibt eigene Ansagen. Ohne KI läuft alles über feste Regeln.
+- **Schnell persönlich:** Wer seinen YouTube-Verlauf einfügt, bekommt vom ersten Tag an ein passendes Programm. Die Seite „Was ich über dich zu wissen glaube“ zeigt offen, was der Sender gelernt hat.
+
+### Retro-Feeling – zum Einschalten
+
+Ein Druck auf `t` macht aus der schlichten Ansicht ein altes Fernsehgerät, ein zweiter schaltet zurück. Das Gerät:
+
+- **Holt sich das Bild aus den 80ern:** Die Bedienleiste hat Tasten mit Leuchtdioden und Klickgeräusch. ANTENNE bringt Schnee und Rauschen, RÖHRE die gewölbte Bildröhre mit Zeilen. Mit KONTRAST und FARBE regelst du bis hinunter zu Schwarz-Weiß wie bei Opas Fernseher.
+- **Zeigt den Ton:** Nimm die Lautsprecherabdeckung ab, dann tanzt dahinter ein VU-Meter mit Lauflicht zur Musik.
+- **Hat einen Ausschalt-Timer** als Schieberegler, wie früher am Gerät.
+
+### Die VHS-Videothek – die Besonderheit
+
+Die Taste VIDEOTHEK schiebt den Fernseher zur Seite, und daneben steht ein **Regal voller VHS-Kassetten**. Darin stehen deutschsprachige Spielfilme und Serien, die frei auf YouTube stehen, mit Cover, Jahr, Genre und FSK. Ein Klick auf die Kassette, und der Film läuft.
+
+- **Mit der Taste VIDEO fühlt es sich an wie ein Videoabend damals:** Vor dem Film kommt ein alter VHS-Vorspann mit FSK-Ansage, danach zwei Trailer aus der Zeit des Films.
+- **Bandstörungen wie von der Kassette:** Beim Start sucht die Spurlage, dann laufen helle Streifen durchs Bild, der untere Bildrand flackert, und die Farben verrutschen kurz.
+- **Eigene Kassetten bespielen:** SPEICHERN beschriftet eine Kassette im Stapel neben dem Fernseher in Handschrift mit der laufenden Sendung. LADEN legt sie später wieder ein, auf Wunsch an der Stelle, an der du aufgehört hast.
+- **Filmabend nach Uhr:** Die Sender Film und Serien zeigen Spielfilme zu festen Uhrzeiten, mit FSK passend zur Tageszeit.
+
+**Fair und privat:** Abgespielt wird ausschließlich über den offiziellen YouTube-Player, Werbung bleibt, wie sie ist, und es wird nichts heruntergeladen. Die App läuft lokal auf deinem Windows-PC, ohne Konto und ohne Cloud. Schlüssel, Verlauf und Bewertungen verlassen den Rechner nicht. Du brauchst nur einen eigenen, kostenlosen YouTube-API-Schlüssel.
+
+Konzept: [KONZEPT.md](KONZEPT.md)
 
 ## Installieren (Windows)
 
