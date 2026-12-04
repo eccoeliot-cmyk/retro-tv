@@ -20,7 +20,7 @@ DIST = ROOT / "dist"
 VERSION = date.today().strftime("%Y.%m.%d")
 NAME = "MeinFernsehen"
 
-PROGRAMM = ["server.py", "README.md", "sender.json", "sendeschema.json", "entdeckungsfelder.json", "startinteressen.json",
+PROGRAMM = ["server.py", "README.md", "DOKUMENTATION.md", "sender.json", "sendeschema.json", "entdeckungsfelder.json", "startinteressen.json",
             "themenkatalog.json"]
 ORDNER = ["tv", "static"]
 VERBOTEN = re.compile(r"config\.local\.json$|\.keystore$|\.jks$|signatur\.local\.properties$|\.db$|\.db-wal$|\.db-shm$|\.log$|__pycache__|\.pyc$")
