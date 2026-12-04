@@ -36,11 +36,11 @@ DEFAULTS = {
     "llm_api_key": "",
     "tmdb_api_key": "",
     # Hauptschalter KI (Taste am Gerät): aus = kein einziger Modellaufruf, alles läuft über Regeln und Vorlagen
-    "ki": True,          # TMDB (deutsche Filmplakate) – nur hier gespeichert, nie protokolliert
+    "ki": False,         # freiwillig; der Installer fragt (kleine KI über Ollama) – ohne KI keine wirklichen Einbußen
     # Hintergrundanalyse aller Videos (dauerhafte Last fürs Modell). Aus: Modell nur für Regie-Wünsche
     "llm_background": False,
-    # Mini-KI über Ollama, wenn LM Studio nicht läuft: "cpu" (Standard), "gpu" oder "aus"; optional eigenes kleines Modell
-    "llm_mini": "cpu",
+    # Mini-KI über Ollama, wenn LM Studio nicht läuft: "cpu", "gpu" oder "aus" (Standard; der Installer schaltet sie auf Wunsch ein)
+    "llm_mini": "aus",
     "llm_cpu_modell": "",
     # einmal ein eigenes großes Modell erkannt (LM Studio / Ollama > 5 GB) → Mini-KI wird nicht gebraucht und nicht gezeigt
     "llm_gross": False,

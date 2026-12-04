@@ -19,7 +19,7 @@ Du suchst nichts und scrollst nicht. Du schaltest ein, und es läuft etwas. Die 
   - mit der Taste VIDEO: alter Vorspann mit FSK-Ansage, Trailer aus der Zeit des Films und Bandstörungen wie von einer echten Kassette
   - eigene Kassetten, die du per SPEICHERN in Handschrift beschriftest
 - **Handy als Fernbedienung:** QR-Code scannen, und die Fernbedienung läuft im Browser. Eine App ist nicht nötig.
-- **Regie in deinen Worten:** zum Beispiel „Heute keine Politik“. Die KI dafür ist optional (Qwen über LM Studio oder Ollama auf dem eigenen PC). Ohne sie läuft alles über feste Regeln.
+- **Regie in deinen Worten:** zum Beispiel „Heute keine Politik“. Die KI dafür ist freiwillig. Die Installation bietet eine kleine an (etwa 1 GB, läuft auf dem Prozessor), eigene Modelle in LM Studio oder Ollama werden erkannt. Ohne KI entstehen keine wirklichen Einbußen, Programm und Wiedergabe laufen genauso.
 
 ## Installieren (Windows)
 

@@ -400,6 +400,9 @@
   .regal-suche .weg { min-width: 0; padding: 0 .3cqw; border: 0; background: transparent; color: #ffd36b; font: inherit; cursor: pointer; }
   .regal-suche .treffer { color: #ffd36b; white-space: nowrap; }
   /* Einstellungen: Mini-KI (CPU / Grafikkarte / aus) */
+  .ki-fach { margin: .5em 0; }
+  .ki-fach > summary { cursor: pointer; color: var(--muted); }
+  .ki-fach[open] > summary { margin-bottom: .3em; }
   .mini-ki { margin: .4em 0; padding: .5em .7em; border: 1px solid var(--line, #333); border-radius: 6px; }
   .mini-ki .row { flex-wrap: wrap; align-items: center; gap: .3em .9em; }
   .mini-ki label { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
@@ -554,7 +557,7 @@
       <div class="pt"><span><button data-tv="video" title="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer" aria-label="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer"><em>VIDEO</em></button><i class="led gelb" data-led="video"></i></span></div>
       <div class="pt"><span><button data-tv="speichern" title="Laufende Sendung speichern (Link, Titel, Stelle) – später unter „Gespeichert“ wieder aufrufen" aria-label="Laufende Sendung speichern"><em>SPEICHERN</em></button><i class="led gruen" data-led="speichern"></i></span></div>
       <div class="pt"><span><button data-tv="laden" title="Zum Kassettenstapel: gespeicherte Sendung laden oder löschen (l)" aria-label="Gespeicherte Sendung laden"><em>LADEN</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="ki" title="KI (Qwen) zuschalten / abschalten – die LED leuchtet nur, wenn ein Modell erreichbar ist" aria-label="KI (Qwen) zuschalten / abschalten"><em>KI</em></button><i class="led gruen" data-led="ki"></i></span></div>
+      <div class="pt"><span><button data-tv="ki" title="KI (lokales Sprachmodell) zuschalten / abschalten – die LED leuchtet nur, wenn ein Modell erreichbar ist" aria-label="KI zuschalten / abschalten"><em>KI</em></button><i class="led gruen" data-led="ki"></i></span></div>
       <div class="pt"><span><button data-tv="tv" title="Zurück zur normalen Ansicht (t)" aria-label="Zurück zur normalen Ansicht (t)"><em>TV AUS</em></button><i class="led leer"></i></span></div>
       <div class="pt"><span><button data-tv="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter, man steigt mittendrin ein, und nach einer Pause geht es dort weiter, wo das Programm inzwischen ist; aus = zurück an der Stelle, an der man war, ein anderer Sender beginnt von vorn" aria-label="Lineares Fernsehen ein- oder ausschalten"><em>LINEAR</em></button><i class="led gruen" data-led="linear"></i></span></div>
       <div class="pt"><span><button data-tv="programm" title="Programm komplett neu zusammenstellen – andere Sendungen, andere Filme, andere Serien (die laufende Sendung läuft zu Ende)" aria-label="Programm komplett neu zusammenstellen"><em>PROGRAMM</em></button><i class="led gelb" data-led="programm"></i></span></div>
@@ -725,6 +728,10 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
       <button id="btn-key">Speichern</button>
     </div>
     <div class="row"><label style="color:var(--muted)"><input type="checkbox" id="lang-en"> Auch englischsprachige Videos senden</label></div>
+    <details class="ki-fach">
+    <summary>KI (freiwillig)</summary>
+    <p class="msg">Ohne KI entstehen keine wirklichen Einbußen: Programm, Sender, Videothek und Wiedergabe laufen genauso.
+      Eine KI versteht nur frei formulierte Regie-Wünsche besser und schreibt abwechslungsreichere Ansagen.</p>
     <div class="msg" id="llm-state"></div>
     <div class="mini-ki" id="mini-ki" style="display:none">
       <div class="row"><b>Mini-KI</b> – für alle ohne eigenes Sprachmodell: ein kleines Qwen über Ollama. Läuft auf:
@@ -740,6 +747,7 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
       <input id="llm-key" type="password" placeholder="LM Studio – API-Schlüssel (Developer → Server-Einstellungen)" autocomplete="off">
       <button id="btn-llm-key">Speichern</button>
     </div>
+    </details>
     <div class="row">
       <input id="tmdb-key" type="password" placeholder="TMDB – API-Schlüssel oder Lesezugriffs-Token (deutsche Filmplakate)" autocomplete="off">
       <button id="btn-tmdb-key">Speichern</button>
@@ -930,6 +938,7 @@ function fbAusfuehren(t, befehl = {}) {
     const s = (program.sender || []).find((x) => x.taste === t);
     return s ? umschalten(s.id) : osd(`P${t} –`);
   }
+  if (t === "timer") return timerWeiter();
   if (t === "power") {
     if (!powered) return $("btn-power").click();
     ausschalten("fernbedienung"); return osd("AUS");
@@ -1437,10 +1446,11 @@ async function programmNeu() {
   finally { PNEU.laeuft = false; pultLeds(); }
 }
 // Leuchtdioden am Gerät spiegeln den Zustand der Knöpfe
+const TIMER = { ende: null };            // Ausschalt-Timer (unten), hier schon für die Leuchtdioden
 function pultLeds() {
   const an = { power: powered, up: $("btn-up").classList.contains("on"), down: $("btn-down").classList.contains("on"),
     merken: $("btn-star").classList.contains("on"), antenne: ANT.an, roehre: document.body.classList.contains("roehre"),
-    video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
+    video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, timer: !!TIMER.ende, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
   document.querySelectorAll("#tv-pult [data-led]").forEach((l) => l.classList.toggle("an", !!an[l.dataset.led]));
   // Fernbedienung (Handy) zeigt dieselben Leuchtdioden: Änderungen sofort melden
   const leds = Object.keys(an).filter((k) => an[k]).sort().join(",");
@@ -1450,7 +1460,7 @@ function pultLeds() {
 setInterval(pultLeds, 400);
 // KI-Hauptschalter: aus = Regie, Bewertung und Ansagen laufen nur über Regeln und Vorlagen
 // LED leuchtet nur, wenn die KI eingeschaltet UND ein Modell (LM Studio/Ollama) erreichbar ist
-const KI = { an: true, bereit: false };
+const KI = { an: false, bereit: false };
 async function kiSchalten(an) {
   KI.an = an; pultLeds();
   try {
@@ -1461,13 +1471,12 @@ async function kiSchalten(an) {
     KI.bereit = !!llm.available; pultLeds();
     toast(KI.bereit && llm.mini ? `KI zugeschaltet – Mini-KI ${llm.model} auf der ${llm.cpu ? "CPU (langsamer)" : "Grafikkarte"} hilft bei Regie-Wünschen`
       : KI.bereit ? `KI zugeschaltet – ${llm.model} hilft bei Regie-Wünschen` + ($("llm-bg").checked ? ", Analyse und Ansagen" : "")
-      : `KI ist an, aber kein Modell erreichbar: ${llm.error || "weder LM Studio noch Ollama"}. Bis dahin Regeln und Wortabgleich.`);
+      : "Kein Sprachmodell gefunden – der Sender läuft wie gewohnt über Regeln. (Freiwillig: Einstellungen → KI)");
     refreshStatus();
   } catch (e) { KI.an = !an; pultLeds(); toast(e.message); }
 }
 // ------------------------------------------------------------------ Ausschalt-Timer
 // Regler rechts am Gerät: Stufe 0 = aus, Stufe 1–12 = 15 min … 3 Std. Läuft die Zeit ab, geht der Fernseher von selbst aus.
-const TIMER = { ende: null };
 function timerText(ms) {
   const min = Math.ceil(ms / 60000);
   return min >= 60 ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h` : `${min} min`;
@@ -1482,6 +1491,17 @@ $("timer-regler").addEventListener("input", (e) => {
   TIMER.ende = stufe ? Date.now() + stufe * 15 * 60000 : null;
   timerZeigen();
 });
+// Taste AUTO-AUS der Handy-Fernbedienung: jeder Druck die nächste Stufe – 15, 30, 60, 90 Min., 2, 3 Std., dann aus
+const TIMER_STUFEN = [1, 2, 4, 6, 8, 12];
+function timerWeiter() {
+  const jetzt = TIMER.ende ? Math.ceil((TIMER.ende - Date.now()) / (15 * 60000)) : 0;
+  const stufe = TIMER_STUFEN.find((x) => x > jetzt) || 0;
+  $("timer-regler").value = stufe;
+  TIMER.ende = stufe ? Date.now() + stufe * 15 * 60000 : null;
+  timerZeigen(); pultLeds();
+  osd(stufe ? `AUS IN ${timerText(stufe * 15 * 60000).toUpperCase()}` : "AUS-TIMER AUS");
+  toast(stufe ? `Ausschalt-Timer: Der Fernseher geht in ${timerText(stufe * 15 * 60000)} von selbst aus.` : "Ausschalt-Timer aus.");
+}
 $("timer-regler").addEventListener("change", (e) => {
   toast(+e.target.value ? `Ausschalt-Timer: Der Fernseher geht in ${timerText(TIMER.ende - Date.now())} von selbst aus.`
                         : "Ausschalt-Timer aus.");
@@ -2176,7 +2196,7 @@ async function refreshStatus() {
         ? (s.llm.cpu ? `KI-Ersatz: ${s.llm.model} über ${s.llm.backend} – nur für Regie-Wünsche (langsamer), keine Hintergrund-Analyse`
           : s.llm.mini ? `KI-Ersatz: ${s.llm.model} über ${s.llm.backend}`
           : `Analyst: ${s.llm.model} über ${s.llm.backend} aktiv · ${s.llm.analyzed} Videos analysiert` + (s.llm.last ? ` · zuletzt: ${s.llm.last}` : ""))
-        : `Analyst (Qwen): nicht aktiv – ${s.llm.error || "kein Modell"}. Regie und Bewertung laufen über Regeln.`;
+        : `Analyst (KI): nicht aktiv – ${s.llm.error || "kein Modell"}. Regie und Bewertung laufen über Regeln.`;
       if (document.activeElement !== $("llm-bg")) $("llm-bg").checked = !!s.llm.background;
       if (s.llm.mini_ki) miniKiZeigen(s.llm.mini_ki);
       $("llm-key-row").style.display = (!s.llm.available && /Schlüssel/.test(s.llm.error || "")) || s.llm.has_key ? "" : "none";

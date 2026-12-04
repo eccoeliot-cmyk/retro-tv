@@ -13,7 +13,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -190,9 +190,20 @@ try:
            and sp.film_fsk({"fsk": None, "genre": "Komödie"}) == 12)
     pruefe("Aktuell: keine festen Plätze", sp.zeiten(sd.profil("aktuell")) == [])
     termine = sp.termine(hp, lokal(9), lokal(23, 59))
-    pruefe("Hauptprogramm: Filme 10, 16, 20:30, 22 Uhr und Serie 18 Uhr",
+    pruefe("Hauptprogramm: Serie 18 Uhr, Filme 20:15 und 23:30",
            [(a, t.strftime("%H:%M")) for a, t in termine] ==
-           [("spielfilm", "10:00"), ("spielfilm", "16:00"), ("serie", "18:00"), ("spielfilm", "20:30"), ("spielfilm", "22:00")])
+           [("serie", "18:00"), ("spielfilm", "20:15"), ("spielfilm", "23:30")])
+    alle_zeiten = [z for x in sd.alle() if x.get("filme") for z in (x.get("film_zeiten") or sp.FILM_ZEITEN)]
+    pruefe("Filmzeiten je Sender versetzt: keine zwei Sender beginnen zur selben Uhrzeit einen Film",
+           len(alle_zeiten) == len(set(alle_zeiten)) and len(alle_zeiten) >= 10)
+    with db.tx() as c:
+        c.execute("DELETE FROM sendeplaetze")
+        c.execute("INSERT INTO sendeplaetze (sender, beginn, art, video_id, titel, info, status, stand) VALUES (?,?,?,?,?,?,?,?)",
+                  ("comedy", lokal(23, 40).astimezone(timezone.utc).isoformat(timespec="seconds"), "spielfilm", "altplatz01",
+                   "Alter Platz", "{}", "vorgemerkt", db.now_iso()))
+    sp.vormerken(co, lokal(18))
+    pruefe("Platz zu einer nicht mehr gültigen Uhrzeit wird ausgelassen",
+           db.one("SELECT status FROM sendeplaetze WHERE video_id='altplatz01'")["status"] == "ausgelassen")
 
     print("6. Planung setzt die festen Plätze pünktlich")
     with db.tx() as c:
@@ -203,12 +214,12 @@ try:
     with db.tx() as c:
         sd.setzen(c, "truecrime")
     sd._aktiv.update(wert=None, bis=0.0)
-    jetzt = lokal(19, 50)
+    jetzt = lokal(22, 5)
     planner.fill(jetzt)
     plan = anfaenge(jetzt, geplant("truecrime"))
     filme = [(r, t) for r, t in plan if r["kind"] == "spielfilm"]
-    pruefe("Film um 20:30 eingeplant (höchstens 3 Min. früher, bis 20 Min. später)",
-           filme and lokal(20, 27) <= filme[0][1] <= lokal(20, 50))
+    pruefe("True-Crime-Film um 22:45 eingeplant (höchstens 3 Min. früher, bis 20 Min. später)",
+           filme and lokal(22, 42) <= filme[0][1] <= lokal(23, 5))
     pruefe("Begründung nennt Spielfilm und Titel", filme and filme[0][0]["reason"].startswith("Spielfilm ·"))
     vorschau = planner.program_view()
     pruefe("Programmvorschau zeigt den 22-Uhr-Film noch nicht doppelt (direkt nach einem Film fällt er aus)",
@@ -219,13 +230,13 @@ try:
         c.execute("UPDATE program_schedule SET status='verworfen' WHERE status IN ('laeuft','geplant')")
         c.execute("DELETE FROM sendeplaetze")
         sd.setzen(c, "truecrime")
-    jetzt = lokal(18, 20, tage=2)
+    jetzt = lokal(20, 20, tage=2)
     planner.fill(jetzt)
     plan = anfaenge(jetzt, geplant("truecrime"))
     folgen = [(r, t) for r, t in plan if r["kind"] == "serie"]
-    if not (folgen and lokal(18, 57, tage=2) <= folgen[0][1] <= lokal(19, 20, tage=2)):
+    if not (folgen and lokal(20, 57, tage=2) <= folgen[0][1] <= lokal(21, 20, tage=2)):
         print("     Plan:", [(r["kind"], int(r["duration_s"] // 60), t.strftime("%H:%M")) for r, t in plan])
-    pruefe("Serienfolge um 19 Uhr eingeplant", folgen and lokal(18, 57, tage=2) <= folgen[0][1] <= lokal(19, 20, tage=2))
+    pruefe("Serienfolge um 21 Uhr eingeplant", folgen and lokal(20, 57, tage=2) <= folgen[0][1] <= lokal(21, 20, tage=2))
     pruefe("Stand nach dem Einplanen gesetzt", db.one("SELECT 1 AS x FROM serien_stand WHERE sender='truecrime'") is not None)
 
     print("7. Film- und Seriensender")

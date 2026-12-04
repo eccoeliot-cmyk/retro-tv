@@ -1,4 +1,4 @@
-"""Feste Sendeplätze: Spielfilme zu festen Zeiten (10:00, 16:00, 20:30, 22:00, 0:00) und einmal am Tag eine
+"""Feste Sendeplätze: Spielfilme zu festen Zeiten (je Sender versetzt, sonst 10:00, 16:00, 20:30, 22:00, 0:00) und einmal am Tag eine
 Serienfolge zur gleichen Zeit – jeweils passend zum Sender (sender.json: „filme“, „film_zeiten“, „serie“).
 
 Die Plätze werden für die nächsten 24 Stunden vorgemerkt (der Film steht damit schon in der Programmvorschau);
@@ -207,7 +207,17 @@ def vormerken(prof: dict, jetzt: datetime | None = None) -> list[dict]:
     besetzt = {r["video_id"] for r in db.rows(
         "SELECT video_id FROM sendeplaetze WHERE status='vorgemerkt' AND art='spielfilm' AND beginn >= ? AND video_id IS NOT NULL",
         ((jetzt - timedelta(hours=4)).isoformat(timespec="seconds"),))}
-    for art, beginn in termine(prof, jetzt - VERSPAETUNG_MAX, jetzt + timedelta(hours=24)):
+    plaetze = termine(prof, jetzt - VERSPAETUNG_MAX, jetzt + timedelta(hours=24))
+    gueltig = {(b.astimezone(timezone.utc).isoformat(timespec="seconds"), a) for a, b in plaetze}
+    veraltet = [k for k, r in da.items() if r["status"] == "vorgemerkt" and k not in gueltig
+                and db.parse_ts(k[0]) > jetzt]       # Uhrzeiten in sender.json geändert: alte Plätze fallen weg
+    if veraltet:
+        with db.tx() as conn:
+            for b, a in veraltet:
+                conn.execute("UPDATE sendeplaetze SET status='ausgelassen', stand=? WHERE sender=? AND beginn=? AND art=?",
+                             (db.now_iso(), prof["id"], b, a))
+                da[(b, a)] = {**da[(b, a)], "status": "ausgelassen"}
+    for art, beginn in plaetze:
         key = (beginn.astimezone(timezone.utc).isoformat(timespec="seconds"), art)
         alt = da.get(key)
         if alt and not (alt["status"] == "leer" and jetzt - db.parse_ts(alt["stand"]) >= LEER_NEU):

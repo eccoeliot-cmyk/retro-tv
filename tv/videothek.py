@@ -1385,8 +1385,13 @@ def cover_datei(video_id: str):
     r = db.one("SELECT cover_datei FROM videothek_filme WHERE video_id=?", (video_id,))
     if not r or not r["cover_datei"]:
         return None
-    p = (cover_ordner() / r["cover_datei"]).resolve()
-    return p if p.parent == cover_ordner().resolve() and p.is_file() else None
+    # nur ein schlichter Dateiname im Cover-Ordner; kein resolve(): unter Windows kann der Ordner umgeleitet sein
+    # (App-Virtualisierung), dann zeigte resolve() auf einen anderen Pfad und jedes Cover wäre „nicht gefunden“
+    name = r["cover_datei"]
+    if not re.fullmatch(r"[\w.-]+", name) or name.startswith("."):
+        return None
+    p = cover_ordner() / name
+    return p if p.is_file() else None
 
 
 def _wenig_gespielt(rows: list[dict], n: int) -> list[dict]:

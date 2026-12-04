@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 VERTEILUNG = ROOT / "verteilung"
 DIST = ROOT / "dist"
-VERSION = date.today().strftime("%Y.%m.%d")
+VERSION = sys.argv[1] if len(sys.argv) > 1 else date.today().strftime("%Y.%m.%d")   # z. B. 2026.12.04.2 für ein zweites Release am Tag
 NAME = "MeinFernsehen"
 
 PROGRAMM = ["server.py", "README.md", "DOKUMENTATION.md", "sender.json", "sendeschema.json", "entdeckungsfelder.json", "startinteressen.json",

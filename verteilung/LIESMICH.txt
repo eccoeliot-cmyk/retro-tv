@@ -22,8 +22,11 @@ ERSTER START – eigener YouTube-Schlüssel (kostenlos, Pflicht)
 OPTIONAL
   - Deutsche Filmplakate für die Videothek: kostenloser TMDB-Schlüssel
     (themoviedb.org → Konto → Einstellungen → API), unter „Einstellungen“ eintragen.
-  - KI (Taste „KI“ am Fernseher): Mit LM Studio oder Ollama und einem Qwen-Modell auf dem eigenen PC versteht
-    die Regie frei formulierte Wünsche und schreibt Ansagen. Ohne KI läuft alles über feste Regeln.
+  - Kleine KI: Die Installation fragt einmal, ob eine kleine KI (Ollama + qwen2.5:1.5b, etwa 1 GB, läuft auf dem
+    Prozessor) eingerichtet werden soll. Ohne KI entstehen keine wirklichen Einbußen – Programm, Sender, Videothek
+    und Wiedergabe laufen genauso. Die KI versteht nur frei formulierte Regie-Wünsche besser und schreibt
+    abwechslungsreichere Ansagen. Später änderbar: Einstellungen → KI oder Taste „KI“ am Fernseher. Wer schon
+    LM Studio oder Ollama mit einem größeren Modell (z. B. Qwen, Gemma) nutzt, wird automatisch erkannt.
 
 WICHTIG
   - Abgespielt wird ausschließlich über den offiziellen YouTube-Player. Es wird nichts heruntergeladen,

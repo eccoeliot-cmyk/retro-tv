@@ -1,4 +1,4 @@
-"""Optionaler Analyst und Übersetzer: lokales Sprachmodell (Qwen) über LM Studio oder Ollama.
+"""Optionaler Analyst und Übersetzer: lokales Sprachmodell (z. B. Qwen oder Gemma) über LM Studio oder Ollama.
 
 Das Modell entscheidet nie über das Programm. Es liefert nur strukturierte Einschätzungen
 (Inhaltsanalyse, Übersetzung von Regie-Wünschen, Ansagetexte). Läuft kein Modell, arbeitet der Sender
@@ -310,7 +310,7 @@ def chat_json(system: str, user: str, timeout: float = 120) -> dict | None:
             data = _request(_state["base"] + "/v1/chat/completions", {
                 "model": m, "temperature": 0.2, "max_tokens": 700, "stream": False, "ttl": 600,
                 "messages": [{"role": "system", "content": system},
-                             {"role": "user", "content": user + "\n\n/no_think"}],
+                             {"role": "user", "content": user + ("\n\n/no_think" if "qwen" in m.lower() else "")}],
             }, timeout=timeout)
             content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
         else:

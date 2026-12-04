@@ -72,6 +72,43 @@ foreach ($eintrag in Get-ChildItem -Path $Quelle) {
 }
 Write-Host "Installiert nach: $Ziel"
 
+# Freiwillig: kleine KI (nur bei der ersten Installation gefragt; bei Updates bleibt die eigene Einstellung)
+$config = Join-Path $Ziel "config.local.json"
+if (-not (Test-Path $config)) {
+    Write-Host ""
+    Write-Host "--- Kleine KI (freiwillig) ---" -ForegroundColor Cyan
+    Write-Host "Ohne KI entstehen keine wirklichen Einbußen: Programm, Sender, Videothek und Wiedergabe laufen genauso."
+    Write-Host "Eine kleine KI versteht nur frei formulierte Regie-Wünsche besser (z. B. 'heute keine Politik')"
+    Write-Host "und schreibt abwechslungsreichere Ansagen. Dafür werden Ollama (ollama.com) und ein kleines Modell"
+    Write-Host "(qwen2.5:1.5b, etwa 1 GB) installiert; es läuft auf dem Prozessor, eine Grafikkarte ist nicht nötig."
+    Write-Host "Später jederzeit änderbar: in der App unter Einstellungen -> KI, oder mit der Taste KI am Gerät."
+    $antwort = Read-Host "Kleine KI jetzt einrichten? [j/N]"
+    $ki = $false
+    if ($antwort -match "^[jJyY]") {
+        $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+        $ollamaExe = if ($ollama) { $ollama.Source } else { Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe" }
+        if (-not (Test-Path $ollamaExe) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Host "Ollama wird über winget (Microsoft) installiert ..."
+            winget install -e --id Ollama.Ollama --accept-package-agreements
+        }
+        if (Test-Path $ollamaExe) {
+            try { Invoke-RestMethod "http://127.0.0.1:11434/api/tags" -TimeoutSec 3 | Out-Null }
+            catch { Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden; Start-Sleep -Seconds 5 }
+            Write-Host "Kleines Modell wird geladen (etwa 1 GB) ..."
+            & $ollamaExe pull qwen2.5:1.5b
+            if ($LASTEXITCODE -eq 0) { $ki = $true; Write-Host "Kleine KI eingerichtet." -ForegroundColor Green }
+        }
+        if (-not $ki) {
+            Write-Host "Die kleine KI konnte nicht eingerichtet werden - kein Problem, $Name läuft ohne sie genauso." -ForegroundColor Yellow
+            Write-Host "Später möglich: Ollama von ollama.com installieren, dann in der App Einstellungen -> KI -> 'Mini-KI laden'."
+        }
+    } else {
+        Write-Host "Ohne KI - alles läuft über feste Regeln."
+    }
+    $einstellungen = if ($ki) { '{"ki": true, "llm_mini": "cpu"}' } else { '{"ki": false, "llm_mini": "aus"}' }
+    [IO.File]::WriteAllText($config, $einstellungen, (New-Object Text.UTF8Encoding $false))
+}
+
 # Verknüpfungen: Startmenü und Desktop
 $shell = New-Object -ComObject WScript.Shell
 $startmenue = Join-Path ([Environment]::GetFolderPath("Programs")) "$Name.lnk"
@@ -102,6 +139,6 @@ Set-ItemProperty $reg -Name NoRepair -Value 1 -Type DWord
 
 Write-Host ""
 Write-Host "Fertig. $Name startet jetzt im Browser." -ForegroundColor Green
-Write-Host "Beim ersten Start unter „Einstellungen“ den eigenen YouTube-API-Schlüssel eintragen (siehe LIESMICH.txt)."
+Write-Host "Beim ersten Start unter 'Einstellungen' den eigenen YouTube-API-Schlüssel eintragen (siehe LIESMICH.txt)."
 Start-Process -FilePath $pythonw -ArgumentList "`"$Ziel\start.pyw`"" -WorkingDirectory $Ziel
 Start-Sleep -Seconds 2

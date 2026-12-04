@@ -401,8 +401,13 @@ def cover_datei(kassetten_id: str):
         return None
     if not r or not r["datei"]:
         return None
-    p = (cover_ordner() / r["datei"]).resolve()
-    return p if p.parent == cover_ordner().resolve() and p.is_file() else None
+    # nur ein schlichter Dateiname im Cover-Ordner; kein resolve(): unter Windows kann der Ordner umgeleitet sein
+    # (App-Virtualisierung), dann zeigte resolve() auf einen anderen Pfad und jedes Cover wäre „nicht gefunden“
+    name = r["datei"]
+    if not re.fullmatch(r"[\w.-]+", name) or name.startswith("."):
+        return None
+    p = cover_ordner() / name
+    return p if p.is_file() else None
 
 
 COVER_PRO_TAKT = 2

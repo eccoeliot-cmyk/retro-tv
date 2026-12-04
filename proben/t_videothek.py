@@ -639,8 +639,8 @@ pruefe("Videothek: Suche nach Titel/Regie/Schauspieler/Rolle, Sortierung REGIE, 
        and 'knopf("regie", "Regie")' in _html and "Regie: ${esc(f.regie)}" in _html
        and '"regie": r["regie"]' in (ROOT / "tv" / "videothek.py").read_text(encoding="utf-8"))
 
-pruefe("KI-Taste: LED nur mit erreichbarem Modell, ehrliche Meldung ohne Modell",
-       "ki: KI.an && KI.bereit" in _html and "KI ist an, aber kein Modell erreichbar" in _html and "kiSchalten(KI.an && !KI.bereit ? true : !KI.an)" in _html and "KI.bereit = !!s.llm.available" in _html)
+pruefe("KI-Taste: LED nur mit erreichbarem Modell, ruhige Meldung ohne Modell (KI freiwillig)",
+       "ki: KI.an && KI.bereit" in _html and "Kein Sprachmodell gefunden – der Sender läuft wie gewohnt über Regeln" in _html and "kiSchalten(KI.an && !KI.bereit ? true : !KI.an)" in _html and "KI.bereit = !!s.llm.available" in _html)
 
 pruefe("Cover: TMDB/IMDb-Note klein mittig unten, Tooltip mit IMDb/TMDB, Sortierung BEWERTUNG (gewichtet)",
        "function imdbMarke(" in _html and '${tm || "–"}/${im || "–"}' in _html and ".vhs .imdb {" in _html and 'knopf("bewertung", "Bewertung")' in _html

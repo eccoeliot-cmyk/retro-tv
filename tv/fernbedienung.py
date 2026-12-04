@@ -34,7 +34,7 @@ WARTEN_S = 25                  # Long-Poll der Fernseher-Seite
 TASTEN = {
     "power", "info", "ch+", "ch-", "vol+", "vol-", "mute", "play", "pause", "zurueck", "skip", "up", "down",
     "speichern", "laden", "videothek", "kon+", "kon-", "farbe+", "farbe-", "merken", "antenne", "roehre",
-    "sperren", "ansicht", "linear", "programm", "video", "ki",
+    "sperren", "ansicht", "linear", "programm", "video", "ki", "timer",
     *[str(i) for i in range(10)],
 }
 
