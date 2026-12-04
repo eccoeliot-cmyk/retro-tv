@@ -1,0 +1,2656 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Fernsehen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #141821; --panel2: #1b2030; --line: #262c3d;
+    --text: #e8ebf2; --muted: #8a93a8; --accent: #e8b04a; --ok: #4cc38a; --bad: #e5604f; --disc: #7aa7ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #1a1407; border-color: var(--accent); font-weight: 600; }
+  button.small { padding: 2px 8px; font-size: 12px; }
+  input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 0; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; letter-spacing: .08em; text-transform: uppercase; }
+  header h1 span { color: var(--accent); }
+  #clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; color: var(--muted); font-size: 12px; }
+  .chip b { color: var(--text); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  /* INFO-Taste klappt die Programmspalte ein und aus; der Fernseher nimmt dann die ganze Breite */
+  body.prog-zu main { grid-template-columns: minmax(0, 1fr); }
+  body.prog-zu main > aside { display: none; }
+  .screen { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+  #player, .screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #power { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at center, #1a1f2c, #000); z-index: 2; text-align: center; }
+  #power button { font-size: clamp(11px, 1.9cqw, 16px); padding: .45em 1.3em; border-radius: 999px; }
+  #power p { color: var(--muted); margin: .6em 0 0; font-size: clamp(10px, 1.6cqw, 13px); }
+  .now { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; flex-wrap: wrap; }
+  .now .title { font-size: 18px; font-weight: 600; }
+  .now .meta { color: var(--muted); font-size: 13px; }
+  .reason { display: inline-block; font-size: 12px; color: var(--accent); margin-bottom: 2px; }
+  .reason.entdeckung { color: var(--disc); }
+  .reason.nachrichten { color: var(--ok); }
+  .reason.favorit { color: #f0d48a; }
+  .note { background: #1d1b14; border-color: #3a3424; }
+  .note h2 { color: #c9b98a; }
+  .note .s { color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; }
+  #note { width: 100%; min-height: 190px; resize: vertical; background-color: #16140e; color: #f3e7c4;
+    border: 1px solid #3a3424; border-radius: 8px; padding: 6px 12px; font: 15px/26px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+    background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 25px, #2e2a1d 25px, #2e2a1d 26px);
+    background-attachment: local; background-position: 0 5px; }
+  #note:focus { outline: 1px solid #8a7a4a; }
+  #note::placeholder { color: #6f6650; }
+  .fav { display: grid; grid-template-columns: 74px 1fr; gap: 2px 10px; padding: 6px 0; border-top: 1px solid #2e2a1d; font-size: 13px; }
+  .fav:first-child { border-top: 0; }
+  .fav .k { color: #c9b98a; font-size: 12px; }
+  .fav .t { font-weight: 600; }
+  .fav .st { grid-column: 2; color: var(--muted); font-size: 12px; }
+  .ctrl { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #why { display: none; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  #why.open { display: flex; }
+  #why span { color: var(--muted); font-size: 12px; }
+  #toast { min-height: 1.4em; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  aside, section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+  .prog { list-style: none; margin: 0; padding: 0; }
+  .prog li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .prog li:first-child { border-top: 0; }
+  .prog li.current .t, .prog li.current .n { color: var(--accent); }
+  .prog .t { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .prog .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .prog .m { color: var(--muted); font-size: 12px; }
+  .directive { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; background: var(--panel2); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; padding: 0 20px 20px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+  .row input { flex: 1; }
+  .int { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .int:first-of-type { border-top: 0; }
+  .int.off { opacity: .45; }
+  .int .l { font-weight: 600; }
+  .int .s { color: var(--muted); font-size: 12px; }
+  .bar { grid-column: 1 / -1; height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 13px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .log { font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 300px; overflow: auto; }
+  .gs-liste { max-height: 320px; overflow: auto; display: grid; gap: 6px; }
+  .gs-eintrag { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 6px 8px;
+    border-radius: 8px; background: rgba(255,255,255,.03); }
+  .gs-eintrag .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gs-eintrag .m { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gs-eintrag .k { grid-row: span 2; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .gs-eintrag a { color: var(--muted); font-size: 12px; }
+  .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log .ty { color: var(--accent); display: inline-block; width: 96px; }
+  .msg { font-size: 12px; color: var(--muted); min-height: 1.4em; }
+  .msg.err { color: var(--bad); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 8px; }
+  select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .chlist { max-height: 420px; overflow: auto; }
+  .ch { padding: 8px 0; border-top: 1px solid var(--line); }
+  .ch:first-child { border-top: 0; }
+  .ch .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .ch .l { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch .s { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .ch .acts { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
+  .ch .acts select { padding: 1px 4px; font-size: 12px; }
+  .ch button.on { border-color: var(--accent); color: var(--accent); }
+  .pbar { display: grid; grid-template-columns: 76px 1fr 72px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 4px; }
+  .pbar .track { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .pbar .track i { display: block; height: 100%; background: var(--accent); }
+  .pbar span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .regie input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  .ansage { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel2);
+            font-size: 13px; color: var(--text); border-radius: 4px; }
+  .ansage:empty, .summary:empty { display: none; }
+  .summary { color: var(--muted); font-size: 13px; margin-top: 4px; font-style: italic; }
+  .tag-cb { color: #ff9f80; }
+  .blockline { color: var(--accent); font-size: 12px; margin: -4px 0 8px; }
+  .prog li.slot { opacity: .65; }
+  .prog li { position: relative; }
+  .prog .skip-x { position: absolute; right: 0; top: 8px; padding: 1px 7px; font-size: 12px; opacity: 0; }
+  .prog li:hover .skip-x, .prog .skip-x:focus { opacity: 1; }
+  @media (hover: none) { .prog .skip-x { opacity: .7; } }
+  .senderbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+  .senderbar button { font-size: 13px; padding: 5px 12px; }
+  .senderbar button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  .senderbar kbd { font: inherit; opacity: .55; margin-right: 4px; }
+  .prog li.slot .n { font-weight: 600; }
+  .reason.themenabend { color: #e0b0ff; }
+  .reason.fortsetzung { color: #9fd3ff; }
+  .reason.nachholung { color: #e7c27d; }
+  .rueckkehr { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid #e7c27d; background: var(--panel2);
+               font-size: 13px; border-radius: 4px; }
+  .rueckkehr:empty, .chip.zeit:empty { display: none; }
+  .chip.zeit.versetzt { color: #e7c27d; border-color: #e7c27d; }
+  .eil { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--bad); background: #2a1414;
+         font-size: 13px; border-radius: 4px; }
+  .eil:empty { display: none; }
+  /* Eilmeldung und Ansage stehen nicht mehr unter dem Bild, sondern kommen als Banner kurz ins Bild */
+  #eil, #ansage { display: none; }
+  .eil b { color: var(--bad); letter-spacing: .05em; }
+  .eil .s { color: var(--muted); font-size: 12px; }
+  .reason.eilmeldung { color: var(--bad); font-weight: 600; }
+  .reason.film, .reason.trailer, .reason.vorspann { color: #ffd36b; }
+  .reason.spielfilm { color: #ffd36b; }
+  .reason.serie { color: #9fd8ff; }
+  /* Bauchbinde: halbtransparent unten im Bild, ein paar Sekunden, dann ausblenden */
+  /* Schriftgröße am Bildschirm bemessen (cqw), damit sie in normaler Ansicht, im Fernseher und im Vollbild passt */
+  .screen { container-type: inline-size; }
+  .bauchbinde { position: absolute; left: 0; right: 0; bottom: 6%; z-index: 3; pointer-events: none;
+    display: flex; align-items: stretch; gap: 0; opacity: 0; transform: translateY(12px);
+    transition: opacity .6s steps(4), transform .6s steps(4); font-size: clamp(15px, 3.1cqw, 52px);
+    font-family: "VT323", "Lucida Console", monospace; line-height: 1; letter-spacing: .02em;
+    -webkit-font-smoothing: none; font-smooth: never; }
+  .bauchbinde.an { opacity: 1; transform: none; }
+  /* Banner oben rechts im Bild: Eilmeldung (rot) oder was gleich folgt (gelb), ein paar Sekunden lang */
+  .banner { position: absolute; top: 6%; right: 5%; max-width: 62%; z-index: 3; pointer-events: none; display: flex;
+    opacity: 0; transform: translateY(-10px); transition: opacity .6s steps(4), transform .6s steps(4);
+    font-size: clamp(13px, 2.3cqw, 40px); font-family: "VT323", "Lucida Console", monospace; line-height: 1.05;
+    -webkit-font-smoothing: none; font-smooth: never; }
+  .banner.an { opacity: 1; transform: none; }
+  .banner .bn-marke { background: rgba(232, 176, 74, .94); color: #1a1407; padding: .45em .6em; display: flex; align-items: center;
+    letter-spacing: .08em; white-space: nowrap; }
+  .banner.eil .bn-marke { background: #d9362b; color: #fff; animation: bn-blink 1s steps(2) 3; }
+  @keyframes bn-blink { 50% { background: #7a1610; } }
+  .banner .bn-text { background: rgba(8, 10, 40, .78); color: #fff; padding: .4em .7em; min-width: 0; }
+  .banner .bn-titel { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .banner .bn-zusatz { font-size: .72em; color: #cfd5e2; margin-top: .2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .banner .bn-zusatz:empty { display: none; }
+  .bb-zeit { background: rgba(232, 176, 74, .92); color: #1a1407; padding: .6em .9em .6em 1.4em; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; min-width: 5.4em; }
+  .bb-zeit b { font-size: 1.8em; font-weight: 400; line-height: 1; }
+  .bb-zeit span { font-size: .8em; text-transform: uppercase; letter-spacing: .08em; text-align: center; }
+  .bb-text { flex: 1; min-width: 0; background: rgba(8, 10, 40, .72); color: #fff;
+    padding: .45em 1.4em .5em 1em; text-shadow: .08em .08em 0 #000; }
+  .bb-kanal { font-size: .8em; color: #f0d48a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-titel { font-size: 1.35em; font-weight: 400; overflow: hidden; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; }   /* lange Titel: zwei Zeilen statt abgeschnitten */
+  .bb-meta, .bb-danach { font-size: .78em; color: #cfd5e2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bb-danach { color: #aab3c5; }
+  .bb-marke { display: inline-block; font-size: .8em; letter-spacing: .06em; padding: .05em .4em .1em;
+    margin-right: .5em; vertical-align: .1em; background: rgba(255,255,255,.22); text-shadow: none; }
+  .bb-marke.rot { background: #d9362b; }
+  .screen:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; }
+  /* Fernseher-Ansicht: das Video läuft im Bildschirm des Geräts (static/fernseher.jpg, 1408 × 768).
+     Der Bildschirm wird nur umgestylt, nicht verschoben – sonst lädt der Player neu. */
+  .tv-rahmen { position: relative; }
+  .tv-bild, .tv-knopf, .tv-glas { display: none; }
+  /* passt immer ganz ins Fenster: höchstens so breit, dass die Höhe bis zum unteren Fensterrand reicht (--tv-max, per Skript) */
+  .tv-modus .tv-rahmen { max-width: var(--tv-max, none); margin-inline: auto; }
+  .tv-modus .tv-rahmen:fullscreen { max-width: none; }
+  .tv-modus .tv-rahmen { aspect-ratio: 1408 / 768; border-radius: 12px; overflow: hidden; background: #000; }
+  .tv-modus .tv-bild { display: block; position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+  .tv-modus .screen { position: absolute; left: 6.1%; top: 7.95%; width: 74.15%; height: 84.1%; aspect-ratio: auto;
+    border-radius: 3.8% / 6.2%; }
+  .tv-modus .tv-glas { display: block; position: absolute; left: 6.1%; top: 7.95%; width: 74.15%; height: 84.1%;
+    border-radius: 3.8% / 6.2%; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(0,0,0,.45) 100%),
+                linear-gradient(160deg, rgba(255,255,255,.10), transparent 35%),
+                repeating-linear-gradient(to bottom, rgba(0,0,0,.10) 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 0 18px rgba(0,0,0,.7); }
+  /* Bedienfeld rechts am Gerät: Beschriftung, Taste, Leuchtdiode – Größen relativ zum Gerät (cqw) */
+  .tv-rahmen { container-type: inline-size; }
+  .tv-pult { display: none; }
+  .tv-modus .tv-pult { display: grid; position: absolute; left: 86.3%; top: 8.2%; width: 11.9%; height: 46.5%;
+    grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; column-gap: .5cqw; z-index: 2; }
+  .tv-modus .ctrl { display: none; }
+  /* Ausschalt-Timer rechts am Gerät: ganz links = aus, sonst 15 min bis 3 Std. */
+  /* Lautsprecher (Bildausschnitt x 1198–1392, y 480–724 von 1408×768) */
+  .ls-vu, .ls-abdeckung { display: none; }
+  .tv-modus .ls-vu, .tv-modus .ls-abdeckung { display: block; position: absolute; --l: 85.085; --t: 62.5; --w: 13.778; --h: 31.77;
+    left: calc(var(--l) * 1%); top: calc(var(--t) * 1%); width: calc(var(--w) * 1%); height: calc(var(--h) * 1%); z-index: 2; }
+  .tv-modus .ls-abdeckung { padding: 0; margin: 0; min-width: 0; border: 0; border-radius: .35cqw; cursor: pointer; z-index: 3;
+    background: url("/static/fernseher.jpg") no-repeat;
+    background-size: calc(100% / var(--w) * 100) calc(100% / var(--h) * 100);
+    background-position: calc(var(--l) / (100 - var(--w)) * 100%) calc(var(--t) / (100 - var(--h)) * 100%);
+    transform-origin: 50% 100%; transition: transform .7s cubic-bezier(.55, 0, .9, .45), opacity .25s .5s, visibility 0s .75s; }
+  .tv-modus .ls-abdeckung:hover { filter: brightness(1.06); }
+  .tv-modus .ls-abdeckung:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ls-offen .ls-abdeckung { transform: perspective(30cqw) rotateX(78deg) translateY(12%); opacity: 0; visibility: hidden; }
+  .ls-zu .ls-abdeckung { transition: transform .45s cubic-bezier(.2, .8, .3, 1.15), opacity .1s, visibility 0s; }
+  .tv-modus .ls-vu { cursor: pointer; border-radius: .35cqw; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #1c1d20, #070708 75%);
+    box-shadow: inset 0 .25cqw .6cqw rgba(0,0,0,.95), inset 0 0 0 .12cqw #2b2b2b; }
+  .ls-vu * { pointer-events: none; }
+  .vu-bild { position: absolute; top: 2%; bottom: 2%; left: 50%; transform: translateX(-50%); aspect-ratio: 300 / 620;
+    background: url("/static/vu_aus.jpg") center / 100% 100% no-repeat; border-radius: .2cqw; }
+  .vu-bild i { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: calc(var(--b) * 1%); height: calc(var(--h) * 1%);
+    background: url("/static/vu_an.jpg") no-repeat; background-size: calc(100% / var(--b) * 100) calc(100% / var(--h) * 100);
+    background-position: calc(var(--x) / (100 - var(--b)) * 100%) calc(var(--y) / (100 - var(--h)) * 100%);
+    opacity: 0; transition: opacity .06s; }
+  .vu-bild i.an { opacity: 1; }
+  .tv-timer { display: none; }
+  .tv-modus .tv-timer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw;
+    position: absolute; left: 86.3%; top: 55.6%; width: 11.9%; height: 6.4%; z-index: 2; }
+  .tv-timer .zeile { display: flex; align-items: center; justify-content: space-between; width: 86%; }
+  .tv-timer b { font: 600 .74cqw/1 Arial, "Helvetica Neue", sans-serif; color: #1e1e1e; letter-spacing: .02em;
+    text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+  .tv-timer output { font: 600 .74cqw/1 "Courier New", monospace; color: #ffc22a; background: #161616;
+    padding: .12cqw .3cqw; border-radius: .15cqw; box-shadow: inset 0 1px 2px #000; min-width: 3.2cqw; text-align: center; }
+  .tv-timer output.aus { color: #6d6d6d; }
+  .tv-timer input[type=range] { -webkit-appearance: none; appearance: none; width: 86%; height: .45cqw; margin: 0;
+    background: linear-gradient(#3a3a3a, #1c1c1c); border-radius: .25cqw; box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255,255,255,.4);
+    cursor: pointer; }
+  .tv-timer input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 1.1cqw; height: 1.3cqw;
+    border: 1px solid #2a2a2a; border-radius: .15cqw; background: linear-gradient(90deg, #9d9d9d, #e6e6e6 45%, #a8a8a8);
+    box-shadow: 0 .1cqw .2cqw rgba(0,0,0,.5); }
+  .tv-timer input[type=range]::-moz-range-thumb { width: 1.1cqw; height: 1.3cqw; border: 1px solid #2a2a2a; border-radius: .15cqw;
+    background: linear-gradient(90deg, #9d9d9d, #e6e6e6 45%, #a8a8a8); }
+  .tv-timer input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }       /* die Knöpfe sind aufs Gerät gewandert */
+  .pt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25cqw; }
+  .pt b { font: 600 .74cqw/1 Arial, "Helvetica Neue", sans-serif; color: #1e1e1e; letter-spacing: .02em;
+    white-space: nowrap; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+  .pt span { display: flex; align-items: center; gap: .3cqw; }
+  .pt button { width: 4.5cqw; height: 1.45cqw; min-width: 0; padding: 0 .15cqw; border: 1px solid #2a2a2a;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    border-radius: .25cqw / .5cqw; cursor: pointer;
+    background: linear-gradient(#e2e2e2, #b4b4b4 55%, #9d9d9d);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 1px rgba(0,0,0,.25), 0 .1cqw .15cqw rgba(0,0,0,.45); }
+  /* Beschriftung auf der Taste: klein und schmal, passt immer auf die Taste (wird beim Einblenden nachgemessen) */
+  .pt button em { font: 700 .68cqw/1 "Arial Narrow", Arial, "Helvetica Neue", sans-serif; font-style: normal;
+    color: #1e1e1e; letter-spacing: .01em; white-space: nowrap; pointer-events: none;
+    text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+  /* Symbole statt Beschriftung (static/tasten.png, aus der Symboltafel gebaut mit werkzeuge/tasten_symbole.py);
+     der Name steht weiter im Tooltip und für Screenreader im aria-label */
+  .pt button em { display: none; }
+  .pt button::after { content: ""; width: 1.12cqw; height: 1.12cqw; pointer-events: none; background: #1e1e1e;
+    -webkit-mask: url("/static/tasten.png") no-repeat; mask: url("/static/tasten.png") no-repeat;
+    -webkit-mask-size: 2400% 100%; mask-size: 2400% 100%;
+    -webkit-mask-position: calc(var(--i, 0) * 100% / 23) 0; mask-position: calc(var(--i, 0) * 100% / 23) 0; }
+  .pt button[data-tv="power"] { --i: 0; } .pt button[data-tv="info"] { --i: 1; } .pt button[data-tv="ch+"] { --i: 2; } .pt button[data-tv="ch-"] { --i: 3; } .pt button[data-tv="vol+"] { --i: 4; } .pt button[data-tv="vol-"] { --i: 5; } .pt button[data-tv="kon+"] { --i: 6; } .pt button[data-tv="kon-"] { --i: 7; } .pt button[data-tv="farbe+"] { --i: 8; } .pt button[data-tv="farbe-"] { --i: 9; } .pt button[data-tv="up"] { --i: 10; } .pt button[data-tv="down"] { --i: 11; } .pt button[data-tv="skip"] { --i: 12; } .pt button[data-tv="merken"] { --i: 13; } .pt button[data-tv="sperren"] { --i: 14; } .pt button[data-tv="antenne"] { --i: 15; } .pt button[data-tv="roehre"] { --i: 16; } .pt button[data-tv="vollbild"] { --i: 17; } .pt button[data-tv="videothek"] { --i: 18; } .pt button[data-tv="video"] { --i: 19; } .pt button[data-tv="speichern"] { --i: 20; } .pt button[data-tv="laden"] { --i: 21; } .pt button[data-tv="ki"] { --i: 22; } .pt button[data-tv="tv"] { --i: 23; }
+  /* LINEAR: kein Symbol auf der Tafel – hier steht die Schrift */
+  .fb-koppel { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: grid; place-items: center; z-index: 9999; }
+  .fb-koppel[hidden] { display: none; }
+  /* Taste „Fernbedienung erhalten“ unter dem Lautsprecher (nur in der Fernseher-Ansicht) */
+  .fb-erhalten, .fb-erhalten-schild { display: none; }
+  .tv-modus .fb-erhalten-schild { display: block; position: absolute; left: 85.1%; width: 13.8%; top: 94.35%; z-index: 2;
+    text-align: center; font: 700 .62cqw/1 Arial, sans-serif; letter-spacing: .08em; color: #4a4a48;
+    text-shadow: 0 1px 0 rgba(255,255,255,.45); pointer-events: none; }
+  .tv-modus .fb-erhalten { display: block; position: absolute; left: 87.6%; width: 8.8%; top: 95.75%; height: 1.45%; z-index: 2;
+    padding: 0; border: 0; border-radius: .2cqw; cursor: pointer; background: linear-gradient(#2c2c2c, #0d0d0d);
+    box-shadow: 0 .08cqw 0 rgba(255,255,255,.5), inset 0 .06cqw 0 rgba(255,255,255,.18); }
+  .tv-modus .fb-erhalten:hover { background: linear-gradient(#3a3a3a, #151515); }
+  .tv-modus .fb-erhalten:active { transform: translateY(.05cqw); box-shadow: inset 0 .1cqw .2cqw #000; }
+  .fb-schritt { font-size: 15px; margin: 10px 0 6px; min-height: 3.2em; }
+  .fb-schritt b { color: var(--accent); }
+  .fb-karte { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; text-align: center; width: min(360px, 90vw); }
+  .fb-karte h3 { margin: 0 0 12px; }
+  .fb-qr svg { width: 230px; height: 230px; border-radius: 8px; }
+  .fb-code { font: 700 46px/1.1 ui-monospace, Consolas, monospace; letter-spacing: .25em; margin: 10px 0 4px; color: var(--accent); }
+  .pt button[data-tv="linear"] em, .pt button[data-tv="programm"] em { display: inline; }
+  .pt button[data-tv="linear"]::after, .pt button[data-tv="programm"]::after { display: none; }
+  .pt button:hover { border-color: #000; background: linear-gradient(#ececec, #bebebe 55%, #a6a6a6); }
+  .pt button:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
+  .pt button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .led { width: .5cqw; height: .5cqw; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #7a2020, #2a0505);
+    box-shadow: inset 0 0 1px #000; flex: none; }
+  .led.leer { visibility: hidden; }
+  .led.an { background: radial-gradient(circle at 35% 35%, #ffd0d0, #ff2a2a 45%, #a00);
+    box-shadow: 0 0 .5cqw #ff3b3b, 0 0 .15cqw #ff8080; }
+  .led.gruen.an { background: radial-gradient(circle at 35% 35%, #e0ffd0, #3dff4a 45%, #0a8a14);
+    box-shadow: 0 0 .5cqw #46ff55, 0 0 .15cqw #a0ffa0; }
+  .led.gelb.an { background: radial-gradient(circle at 35% 35%, #fff2c0, #ffc22a 45%, #a86f00);
+    box-shadow: 0 0 .5cqw #ffc83b, 0 0 .15cqw #ffe080; }
+  .tv-modus #power { background: radial-gradient(circle at center, #20242c, #050607); }
+  .tv-rahmen:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; display: grid; place-items: center; }
+  /* Videothek: Band aus Gerät und Regalen. Nur in der Fernseher-Ansicht; sonst bleibt alles wie es ist. */
+  .regale { display: none; }
+  .tv-modus .tv-band { position: absolute; inset: 0; transition: transform 1.1s cubic-bezier(.65, 0, .3, 1);
+    transform: translateX(calc(var(--seite, 0) * 100%)); }
+  .tv-modus .tv-geraet { position: absolute; inset: 0; }
+  .tv-modus .regale { display: flex; flex-direction: row-reverse; position: absolute; top: 0; bottom: 0; right: 100%;
+    width: calc(var(--regale, 1) * 100%); }
+  .regal { position: relative; flex: 1 1 0; height: 100%; overflow: hidden; }
+  /* Kassettenstapel (SPEICHERN / LADEN): rechts am Gerät, das Band rutscht nach links */
+  .kassetten { display: none; }
+  .tv-modus .kassetten { display: flex; position: absolute; top: 0; bottom: 0; left: 100%; width: calc(var(--stapel, 1) * 100%); }
+  .stapel { position: relative; flex: 1 1 0; height: 100%; overflow: hidden; }
+  .stapel > img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+  .kassette { position: absolute; padding: 0 .5cqw; margin: 0; border: 0; background: transparent; cursor: default;
+    display: flex; align-items: center; justify-content: center; text-align: center; border-radius: .15cqw; min-width: 0; }
+  .kassette.voll { cursor: pointer; }
+  .kassette.voll:hover, .kassette.voll:focus-visible, .kassette.offen { outline: none; background: transparent;
+    box-shadow: 0 0 0 .14cqw #ffd36b, 0 0 1cqw rgba(255,211,107,.55); }
+  .kassette .schrift { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    font: 700 1.12cqw/1.08 "Caveat", "Segoe Print", "Comic Sans MS", cursive; color: #17205a; word-break: break-word;
+    transform: rotate(var(--dreh, 0deg)); }
+  .kassette.lang .schrift { font-size: .95cqw; }
+  .kassette.schreibt .schrift { animation: schreiben var(--dauer, 2.4s) steps(28, end) both; }
+  @keyframes schreiben { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  .kassette.neu { animation: aufleuchten 1.4s ease-out 1s 1 both; }
+  @keyframes aufleuchten { 0% { box-shadow: 0 0 0 .3cqw #ffd36b, 0 0 2cqw #ffd36b; } 100% { box-shadow: none; } }
+  .kassetten-menue { position: absolute; z-index: 4; display: flex; gap: .4cqw; padding: .4cqw; transform: translate(-50%, 0);
+    background: rgba(20,20,24,.94); border: .14cqw solid #ffd36b; border-radius: .4cqw; box-shadow: 0 .4cqw 1.2cqw rgba(0,0,0,.6); }
+  .kassetten-menue button { min-width: 0; padding: .3cqw .7cqw; border: .1cqw solid #ffd36b; border-radius: .25cqw;
+    background: #1b1b1f; color: #ffd36b; font: 1.25cqw/1 "VT323", monospace; letter-spacing: .05em; cursor: pointer; white-space: nowrap; }
+  .kassetten-menue button:hover { background: #ffd36b; color: #1b1b1f; }
+  .kassetten-menue button.weg { border-color: #ff6b6b; color: #ff8a8a; }
+  .kassetten-menue button.weg:hover, .kassetten-menue button.weg.sicher { background: #c62828; color: #fff; }
+  .regal > img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+  .vhs { position: absolute; padding: 0; border: 0; border-radius: .15cqw; cursor: pointer; overflow: hidden;
+    background: #111; box-shadow: .15cqw .1cqw .35cqw rgba(0,0,0,.55); transition: transform .18s, box-shadow .18s; }
+  .vhs img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .vhs::after { content: ""; position: absolute; inset: 0; pointer-events: none;      /* Schutzhülle aus Folie */
+    background: linear-gradient(105deg, rgba(255,255,255,.18) 0 12%, transparent 30% 70%, rgba(255,255,255,.06) 85%),
+                linear-gradient(to right, rgba(0,0,0,.35), transparent 8% 92%, rgba(0,0,0,.35)); }
+  .vhs:hover, .vhs:focus-visible { transform: translateY(-4%) scale(1.06); z-index: 2; outline: none;
+    box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.7), 0 0 0 .12cqw #ffd36b; }
+  /* ohne echtes Cover: selbst gestaltete Hülle mit YouTube-Vorschaubild */
+  /* ohne Kinoplakat: schlichte schwarze Hülle – Vorschaubild oben, Titel darunter; das Genre zeigt nur das Kästchen */
+  .vhs.ohne { display: flex; flex-direction: column; background: linear-gradient(#141417, #08080a); }
+  .vhs.ohne .kopf { display: none; }
+  .vhs.ohne img { height: 58%; flex: none; filter: saturate(1.15) contrast(1.05); }
+  .vhs.ohne .name { flex: 1; padding: .25cqw .2cqw; color: #f3ead2; font: 700 .62cqw/1.12 "Arial Narrow", Arial, sans-serif;
+    text-transform: uppercase; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical; word-break: break-word; }
+  .vhs .genre { position: absolute; left: 0; top: 0; width: .62cqw; height: .62cqw; z-index: 1; pointer-events: none;
+    background: var(--gf); }
+  .vhs.ohne .fuss { display: none; }
+  .regal-pfeil { position: absolute; top: 50%; transform: translateY(-50%); width: 3.6cqw; height: 7cqw; min-width: 0;
+    padding: 0; border: .15cqw solid #ffd36b; border-radius: .6cqw; background: rgba(15,15,18,.8); color: #ffd36b;
+    font-size: 2.2cqw; cursor: pointer; z-index: 3; box-shadow: 0 .3cqw 1cqw rgba(0,0,0,.6); }
+  .regal-pfeil:hover { background: rgba(15,15,18,.95); transform: translateY(-50%) scale(1.06); }
+  .regal-pfeil.links { left: 1cqw; }
+  .stapel .regal-pfeil.links { left: .6cqw; }
+  .stapel .regal-pfeil.rechts { right: .6cqw; }
+  .stapel .regal-schild { top: auto; bottom: 1.2%; }
+  .regal-pfeil.rechts { right: 1cqw; }
+  /* weiter hinten im Regal/Stapel: unter „Zurück“ zusätzlich direkt zum Fernseher */
+  .regal-pfeil.fernseh { top: calc(50% + 6.2cqw); height: 3.8cqw; font-size: 1.7cqw; }
+  .regal-schild { position: absolute; left: 50%; top: 2%; transform: translateX(-50%); padding: .3cqw 1.2cqw;
+    background: #1b1b1f; color: #ffd36b; border: .15cqw solid #ffd36b; border-radius: .3cqw; z-index: 2;
+    font: 1.6cqw/1.2 "VT323", monospace; letter-spacing: .08em; white-space: nowrap; }
+  /* Sortierung im Regal: Genre, Titel, Jahr (wie die Schilder einer Videothek) */
+  .regal-sortierung { position: absolute; right: 2.2%; top: 2%; display: flex; align-items: center; gap: .4cqw; z-index: 3;
+    padding: .25cqw .5cqw; background: #1b1b1f; border: .15cqw solid #ffd36b; border-radius: .3cqw;
+    font: 1.05cqw/1 "VT323", monospace; color: #c9a54c; letter-spacing: .06em; }
+  .regal-sortierung button { min-width: 0; padding: .15cqw .5cqw; border: .1cqw solid transparent; border-radius: .2cqw;
+    background: transparent; color: #ffd36b; font: inherit; font-size: 1.25cqw; letter-spacing: .06em; cursor: pointer; }
+  .regal-sortierung button:hover { border-color: #ffd36b; }
+  .regal-sortierung button.an { background: #ffd36b; color: #1b1b1f; }
+  /* IMDb-Note klein mittig unten auf dem Cover */
+  .vhs .imdb { position: absolute; left: 50%; bottom: 2.5%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+    padding: .06cqw .22cqw; border-radius: .15cqw; background: rgba(0,0,0,.75); color: #f5c518; white-space: nowrap;
+    font: 700 .6cqw/1 "Arial Narrow", Arial, sans-serif; letter-spacing: .02em; }
+  /* Suche oben links im ersten Regal: Titel, Regie, Schauspieler, Rollen */
+  .regal-suche { position: absolute; left: 2.2%; top: 2%; display: flex; align-items: center; gap: .4cqw; z-index: 3;
+    padding: .25cqw .5cqw; background: #1b1b1f; border: .15cqw solid #ffd36b; border-radius: .3cqw;
+    font: 1.05cqw/1 "VT323", monospace; color: #c9a54c; letter-spacing: .06em; }
+  .regal-suche input { width: 14cqw; min-width: 0; padding: .15cqw .4cqw; margin: 0; border: .1cqw solid #c9a54c; border-radius: .2cqw;
+    background: #0e0e10; color: #ffd36b; font: 1.25cqw/1.1 "VT323", monospace; letter-spacing: .04em; outline: none; }
+  .regal-suche input:focus { border-color: #ffd36b; box-shadow: 0 0 .4cqw rgba(255,211,107,.5); }
+  .regal-suche input::placeholder { color: #7d6a3a; }
+  .regal-suche input::-webkit-search-cancel-button { display: none; }
+  .regal-suche .weg { min-width: 0; padding: 0 .3cqw; border: 0; background: transparent; color: #ffd36b; font: inherit; cursor: pointer; }
+  .regal-suche .treffer { color: #ffd36b; white-space: nowrap; }
+  /* Einstellungen: Mini-KI (CPU / Grafikkarte / aus) */
+  .mini-ki { margin: .4em 0; padding: .5em .7em; border: 1px solid var(--line, #333); border-radius: 6px; }
+  .mini-ki .row { flex-wrap: wrap; align-items: center; gap: .3em .9em; }
+  .mini-ki label { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; }
+  /* Farblegende der Genres unten im ersten Regal */
+  .genre-legende { position: absolute; left: 50%; bottom: 1.6%; transform: translateX(-50%); z-index: 3; display: flex;
+    flex-wrap: wrap; justify-content: center; gap: .25cqw .8cqw; max-width: 80%; padding: .3cqw .8cqw; background: rgba(27,27,31,.9);
+    border: .12cqw solid #ffd36b; border-radius: .3cqw; font: .95cqw/1 "VT323", monospace; color: #f1e3b8; letter-spacing: .04em; }
+  .genre-legende span, .genre-legende button { display: inline-flex; align-items: center; gap: .3cqw; white-space: nowrap; }
+  .genre-legende button { min-width: 0; padding: .1cqw .3cqw; margin: 0; border: .1cqw solid transparent; border-radius: .2cqw;
+    background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+  .genre-legende button:hover { border-color: #ffd36b; }
+  .genre-legende button.an { background: #ffd36b; color: #1b1b1f; }
+  .genre-legende button.alle { color: #ffd36b; border-color: #ffd36b; }
+  .genre-legende .bestand { flex-basis: 100%; justify-content: center; margin-top: .15cqw; padding-top: .25cqw;
+    border-top: .08cqw solid rgba(255,211,107,.35); color: #ffd36b; letter-spacing: .08em; }
+  .genre-legende i { width: .62cqw; height: .62cqw; background: var(--gf); border: 1px solid rgba(0,0,0,.75);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.55); }
+  .regal-leer { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 60%;
+    padding: 1cqw 1.6cqw; background: rgba(15,15,18,.85); color: #eee; border-radius: .6cqw; z-index: 2;
+    font: 1.3cqw/1.4 system-ui, sans-serif; text-align: center; }
+  /* Antennenempfang: zufällige, kurze Rauschstreifen und leichtes Verziehen – nie ein Bildausfall */
+  #antenne-rauschen { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+    pointer-events: none; image-rendering: pixelated; }
+  .antenne #antenne-rauschen { display: block; }
+  /* VHS-Bandstörungen (Taste VIDEO): Spurlage-Band, Kopfumschaltung unten, kurzes Verziehen und Farbverschiebung */
+  #vhs-stoerung { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+    pointer-events: none; image-rendering: pixelated; }
+  .vhs-band #vhs-stoerung { display: block; }
+  #player { transition: transform .08s linear; }
+  /* Einschalten: Schnee und Rauschen, bis die erste Sendung läuft – dann blendet es allmählich aus */
+  #einschalt-rauschen { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
+    pointer-events: none; background: #000; }
+  #einschalt-rauschen.an { display: block; }
+  /* Bildschirmeinblendung wie bei alten Geräten: was die Taste bewirkt, bei Reglern ein Balken */
+  .osd { display: none; position: absolute; top: 7%; left: 7%; z-index: 6; pointer-events: none;
+    font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a; letter-spacing: .06em;
+    text-shadow: 0 0 .35cqw rgba(80,255,100,.75), .12cqw .12cqw 0 #000; }
+  .osd.an { display: block; }
+  .osd-balken { display: flex; align-items: center; gap: .22cqw; margin-top: .5cqw; }
+  .osd-balken:empty { display: none; }
+  .osd-balken i { width: .62cqw; height: 1.5cqw; background: rgba(80,255,100,.18); box-shadow: .1cqw .1cqw 0 #000; }
+  .osd-balken i.voll { background: #6dff7a; box-shadow: 0 0 .3cqw rgba(80,255,100,.8), .1cqw .1cqw 0 #000; }
+  .osd-balken span { margin-left: .6cqw; }
+  /* Tasten KONTRAST +/–: 50–150 %; die VHS-Farbstörung hängt sich als --vhs-f dahinter */
+  .screen #player { filter: contrast(var(--kontrast, 1)) saturate(var(--farbe, 1)) var(--vhs-f, ); }
+  .ctrl button.on { background: rgba(232, 176, 74, .18); }
+  #btn-up.on, #btn-down.on, #btn-antenne.on, #btn-tv.on, #btn-roehre.on { border-color: var(--accent); color: var(--accent); }
+  /* Röhrenmuster: Phosphorstreifen (R G B), Zeilen, leichtes Flimmern – liegt über Video und Einblendungen */
+  .crt-maske { display: none; position: absolute; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: multiply; }
+  .roehre .crt-maske { display: block; }
+  .crt-maske::before, .crt-maske::after { content: ""; position: absolute; inset: 0; }
+  /* multiply mit hellen Tönungen: jeder Streifen lässt seine Farbe ganz durch und dämpft die anderen leicht –
+     ein reiner Faktor, der Kontrast bleibt unverändert (keine Filter auf dem Video) */
+  .crt-maske::before {
+    background: repeating-linear-gradient(90deg, #ffe2e2 0 1px, #e2ffe2 1px 2px, #e2e2ff 2px 3px); }
+  .crt-maske::after {
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,.08) 0 1px, transparent 1px 4px),
+                radial-gradient(ellipse at center, transparent 70%, rgba(0,0,0,.18) 100%);
+    animation: flimmern 0.12s steps(2) infinite; }
+  @keyframes flimmern { 0% { opacity: .95; } 100% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .crt-maske::after { animation: none; } }
+  .selbst { grid-column: 1 / -1; }
+  .selbst .saetze { margin: 0 0 6px; padding-left: 18px; font-size: 15px; line-height: 1.6; }
+  .selbst .spalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 24px; margin-top: 8px; }
+  .selbst h3 { font-size: 12px; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
+  .selbst .it { padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .selbst .it:first-of-type { border-top: 0; }
+  .selbst .it .s, .selbst .bel { color: var(--muted); font-size: 12px; }
+  .selbst .bel { margin: 2px 0 0 10px; }
+  .selbst .plus { color: var(--ok); } .selbst .minus { color: var(--bad); }
+  .selbst .sich { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mein <span>Fernsehen</span></h1>
+  <span id="clock"></span>
+  <div class="chips">
+    <span class="chip">Sendefähig <b id="c-ready">–</b></span>
+    <span class="chip">Kanäle <b id="c-chan">–</b></span>
+    <span class="chip">Kontingent <b id="c-quota">–</b></span>
+    <span class="chip" id="c-server" hidden style="color:var(--bad);border-color:var(--bad)"></span>
+    <span class="chip zeit" id="c-zeit" title="Persönliche Programmzeit: wie weit du hinter dem laufenden Programm bist"></span>
+  </div>
+</header>
+
+<main>
+  <div>
+    <div class="senderbar" id="senderbar" role="toolbar" aria-label="Sender"></div>
+    <div class="tv-rahmen" id="tv-rahmen">
+    <!-- Band: rechts das Gerät, links daran die VHS-Regale; die Videothek-Taste schiebt das Band nach rechts -->
+    <div class="tv-band" id="tv-band">
+    <div class="tv-geraet">
+    <img class="tv-bild" src="/static/fernseher.jpg" alt="" draggable="false">
+    <div class="screen">
+      <div id="player"></div>
+      <canvas id="antenne-rauschen" width="240" height="180"></canvas>
+      <canvas id="einschalt-rauschen" width="200" height="150" aria-hidden="true"></canvas>
+      <div class="osd" id="osd" aria-live="polite"><div class="osd-text"></div><div class="osd-balken"></div></div>
+      <canvas id="vhs-stoerung" width="240" height="180"></canvas>
+      <div class="crt-maske"></div>
+      <div class="bauchbinde" id="bauchbinde" aria-live="polite">
+        <div class="bb-zeit"><b id="bb-uhr"></b><span id="bb-sender"></span></div>
+        <div class="bb-text">
+          <div class="bb-kanal" id="bb-kanal"></div>
+          <div class="bb-titel" id="bb-titel"></div>
+          <div class="bb-meta" id="bb-meta"></div>
+          <div class="bb-danach" id="bb-danach"></div>
+        </div>
+      </div>
+      <div class="banner" id="banner" aria-live="polite"><div class="bn-marke" id="bn-marke"></div>
+        <div class="bn-text"><div class="bn-titel" id="bn-titel"></div><div class="bn-zusatz" id="bn-zusatz"></div></div></div>
+      <div id="power">
+        <div>
+          <button class="primary" id="btn-power">⏻ Einschalten</button>
+          <p id="power-note">Dein Programm wird beim Einschalten zusammengestellt.</p>
+        </div>
+      </div>
+    </div>
+    <div class="tv-glas"></div>
+    <!-- Bedienfeld am Gerät (nur in der Fernseher-Ansicht); data-tv = Funktion, data-led = Zustand der Leuchtdiode -->
+    <!-- Lautsprecher: Abdeckung anklicken → fällt ab, dahinter ein VU-Meter mit Leuchtdioden -->
+    <div class="ls-vu" id="ls-vu" data-tv="lautsprecher" title="Abdeckung wieder aufsetzen" aria-hidden="true"></div>
+    <div class="fb-erhalten-schild">FERNBEDIENUNG ERHALTEN</div>
+    <button class="fb-erhalten" id="btn-fb-erhalten" title="Handy als Fernbedienung koppeln (QR-Code)" aria-label="Fernbedienung erhalten – Handy per QR-Code koppeln"></button>
+    <button class="ls-abdeckung" id="ls-abdeckung" data-tv="lautsprecher" title="Lautsprecherabdeckung abnehmen" aria-label="Lautsprecherabdeckung abnehmen – VU-Meter zeigen"></button>
+    <div class="tv-timer" id="tv-timer">
+      <div class="zeile"><b>AUS-TIMER</b><output id="timer-anzeige" class="aus">AUS</output></div>
+      <input type="range" id="timer-regler" min="0" max="12" step="1" value="0"
+             aria-label="Ausschalt-Timer: ganz links aus, sonst 15 Minuten bis 3 Stunden" title="Ausschalt-Timer: links = aus, 15 min – 3 Std.">
+    </div>
+    <div class="tv-pult" id="tv-pult">
+      <div class="pt"><span><button data-tv="power" title="Einschalten / Bauchbinde" aria-label="Einschalten / Bauchbinde"><em>POWER</em></button><i class="led " data-led="power"></i></span></div>
+      <div class="pt"><span><button data-tv="info" title="Bauchbinde einblenden, Programm ein-/ausklappen (i)" aria-label="Bauchbinde einblenden, Programm ein- oder ausklappen (i)"><em>INFO</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="ch+" title="Nächster Sender" aria-label="Nächster Sender"><em>CHANNEL +</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="ch-" title="Vorheriger Sender" aria-label="Vorheriger Sender"><em>CHANNEL –</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="vol+" title="Lauter" aria-label="Lauter"><em>VOLUME +</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="vol-" title="Leiser" aria-label="Leiser"><em>VOLUME –</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="kon+" title="Mehr Kontrast" aria-label="Mehr Kontrast"><em>KONTRAST +</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="kon-" title="Weniger Kontrast" aria-label="Weniger Kontrast"><em>KONTRAST –</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="farbe+" title="Kräftigere Farben" aria-label="Kräftigere Farben"><em>FARBE +</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="farbe-" title="Blassere Farben – ganz unten schwarz-weiß" aria-label="Blassere Farben"><em>FARBE –</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="up" title="Gefällt mir" aria-label="Gefällt mir"><em>DAUMEN +</em></button><i class="led gruen" data-led="up"></i></span></div>
+      <div class="pt"><span><button data-tv="down" title="Gefällt mir nicht – danach Grund wählen" aria-label="Gefällt mir nicht – danach Grund wählen"><em>DAUMEN –</em></button><i class="led " data-led="down"></i></span></div>
+      <div class="pt"><span><button data-tv="skip" title="Überspringen" aria-label="Überspringen"><em>SKIP</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="merken" title="Kanal fest in den Pool aufnehmen" aria-label="Kanal fest in den Pool aufnehmen"><em>MERKEN</em></button><i class="led gelb" data-led="merken"></i></span></div>
+      <div class="pt"><span><button data-tv="sperren" title="Kanal nie mehr senden" aria-label="Kanal nie mehr senden"><em>SPERREN</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="antenne" title="Antennenempfang (a)" aria-label="Antennenempfang (a)"><em>ANTENNE</em></button><i class="led gelb" data-led="antenne"></i></span></div>
+      <div class="pt"><span><button data-tv="roehre" title="Röhrenbild (r)" aria-label="Röhrenbild (r)"><em>RÖHRE</em></button><i class="led gelb" data-led="roehre"></i></span></div>
+      <div class="pt"><span><button data-tv="vollbild" title="Vollbild (f)" aria-label="Vollbild (f)"><em>VOLLBILD</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="videothek" title="Zum VHS-Regal (v)" aria-label="Zum VHS-Regal (v)"><em>VIDEOTHEK</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="video" title="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer" aria-label="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer"><em>VIDEO</em></button><i class="led gelb" data-led="video"></i></span></div>
+      <div class="pt"><span><button data-tv="speichern" title="Laufende Sendung speichern (Link, Titel, Stelle) – später unter „Gespeichert“ wieder aufrufen" aria-label="Laufende Sendung speichern"><em>SPEICHERN</em></button><i class="led gruen" data-led="speichern"></i></span></div>
+      <div class="pt"><span><button data-tv="laden" title="Zum Kassettenstapel: gespeicherte Sendung laden oder löschen (l)" aria-label="Gespeicherte Sendung laden"><em>LADEN</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="ki" title="KI (Qwen) zuschalten / abschalten – die LED leuchtet nur, wenn ein Modell erreichbar ist" aria-label="KI (Qwen) zuschalten / abschalten"><em>KI</em></button><i class="led gruen" data-led="ki"></i></span></div>
+      <div class="pt"><span><button data-tv="tv" title="Zurück zur normalen Ansicht (t)" aria-label="Zurück zur normalen Ansicht (t)"><em>TV AUS</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter, man steigt mittendrin ein, und nach einer Pause geht es dort weiter, wo das Programm inzwischen ist; aus = zurück an der Stelle, an der man war, ein anderer Sender beginnt von vorn" aria-label="Lineares Fernsehen ein- oder ausschalten"><em>LINEAR</em></button><i class="led gruen" data-led="linear"></i></span></div>
+      <div class="pt"><span><button data-tv="programm" title="Programm komplett neu zusammenstellen – andere Sendungen, andere Filme, andere Serien (die laufende Sendung läuft zu Ende)" aria-label="Programm komplett neu zusammenstellen"><em>PROGRAMM</em></button><i class="led gelb" data-led="programm"></i></span></div>
+    </div>
+    </div>
+    <div class="regale" id="regale"></div>
+    <div class="kassetten" id="kassetten"></div>
+    </div>
+    </div>
+    <div class="now">
+      <div style="flex:1;min-width:240px">
+        <div class="eil" id="eil"></div>
+        <div class="rueckkehr" id="rueckkehr"></div>
+        <span class="reason" id="now-reason"></span>
+        <div class="title" id="now-title">Noch kein Programm</div>
+        <div class="meta" id="now-meta"></div>
+        <div class="summary" id="now-summary"></div>
+        <div class="ansage" id="ansage"></div>
+      </div>
+      <div class="ctrl">
+        <button id="btn-up" title="Gefällt mir">👍</button>
+        <button id="btn-down" title="Gefällt mir nicht">👎</button>
+        <button id="btn-skip" title="Überspringen – zählt als „gerade kein Interesse“">⏭ Überspringen</button>
+        <button id="btn-star" title="Diesen Kanal fest in den Kanalpool aufnehmen">★ Kanal merken</button>
+        <button id="btn-ban" title="Diesen Kanal nie mehr senden (im Bereich Kanäle wieder aufhebbar)">🚫 Kanal sperren</button>
+        <button id="btn-enough" title="Dieses Thema bis Sendeschluss (4 Uhr) nicht mehr">Genug davon für heute</button>
+        <button id="btn-info" title="Bauchbinde einblenden, Programm ein-/ausklappen (Taste i)">ℹ</button>
+        <button id="btn-vollbild" title="Vollbild mit Einblendungen (Taste f)">⛶</button>
+        <button id="btn-tv" title="Im Fernseher anzeigen (Taste t)">📺</button>
+        <button id="btn-roehre" title="Röhrenbild: RGB-Muster und Zeilen (Taste r)">▦</button>
+        <button id="btn-antenne" title="Antennenempfang: ab und zu Rauschstreifen (Taste a)">📡</button>
+      </div>
+    </div>
+    <div id="why">
+      <span>Was passt nicht?</span>
+      <button class="small" data-why="thema">Thema</button>
+      <button class="small" data-why="kanal">Kanal</button>
+      <button class="small" data-why="oberflaechlich">zu oberflächlich</button>
+      <button class="small" data-why="zu_lang">zu lang</button>
+      <button class="small" data-why="bekannt">schon bekannt</button>
+      <button class="small" data-why="">einfach nicht</button>
+    </div>
+    <div id="toast"></div>
+  </div>
+
+  <aside>
+    <h2>Programm <button class="small" id="btn-replan" title="Vorschau neu zusammenstellen">↻</button></h2>
+    <div class="blockline" id="blockline"></div>
+    <form id="regie-form" class="regie" autocomplete="off">
+      <input id="regie" placeholder="Wunsch an die Regie, z. B. „Heute keine Politik“" maxlength="300">
+    </form>
+    <div id="directives"></div>
+    <ul class="prog" id="prog"><li class="empty" style="display:block">Noch nicht eingeschaltet.</li></ul>
+  </aside>
+</main>
+
+<div class="tools">
+  <section class="panel selbst" id="selbstbild-panel">
+    <h2>Was ich über dich zu wissen glaube <button class="small" id="btn-selbst" title="neu ableiten">↻</button></h2>
+    <ul class="saetze" id="selbst-saetze"><li class="empty">…</li></ul>
+    <details id="selbst-det">
+      <summary>Woher ich das weiß – Interessen, Kanäle, Machart, Gewohnheiten</summary>
+      <div class="spalten" id="selbst-spalten"></div>
+      <div class="s" id="selbst-erkl" style="margin-top:8px;color:var(--muted);font-size:12px"></div>
+    </details>
+  </section>
+
+  <section class="panel note">
+    <h2>Notizzettel <span class="s" id="note-state"></span></h2>
+    <textarea id="note" spellcheck="false" placeholder="Eine Zeile pro Favorit, zum Beispiel:
+
+Kanal: Terra X
+Serie: Expeditionen ins Tierreich
+Film: Das Boot
+Genre: Naturdokus
+Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
+    <div class="row" style="margin-top:8px">
+      <span class="s">Vorsilben: Kanal · Serie · Film · Genre · Stichwort</span>
+      <button id="btn-note" class="primary" style="margin-left:auto">Zettel speichern</button>
+    </div>
+    <div id="note-entries"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Interessen</h2>
+    <div id="interests"></div>
+    <details>
+      <summary>Neues Interesse hinzufügen</summary>
+      <div class="row" style="margin-top:8px"><input id="ni-label" placeholder="Bezeichnung, z. B. Seefahrt & Entdecker"></div>
+      <div class="row"><input id="ni-kw" placeholder="Stichwörter, durch Komma getrennt"></div>
+      <div class="row"><input id="ni-q" placeholder="Suchbegriffe für YouTube, durch Komma getrennt"></div>
+      <div class="row"><label style="color:var(--muted)"><input type="checkbox" id="ni-cur"> aktualitätsgetrieben (Nachrichten)</label>
+        <button id="btn-ni" style="margin-left:auto">Hinzufügen</button></div>
+      <div class="msg" id="ni-msg"></div>
+    </details>
+    <div class="s" id="machart" style="margin-top:10px"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Fernbedienung (Handy) <button class="small" id="btn-fb-koppeln">Handy koppeln</button></h2>
+    <p class="s" style="margin:0">Das Handy muss im selben WLAN sein. „Handy koppeln“ zeigt einen QR-Code und einen 4-stelligen Code:
+      QR-Code mit der Handy-Kamera scannen – oder in der Fernbedienungs-App den Code eingeben.</p>
+    <div class="row" style="margin-top:8px"><span class="s" id="fb-info"></span>
+      <button class="small" id="btn-fb-entkoppeln" style="margin-left:auto">Alle Handys entkoppeln</button></div>
+  </section>
+
+  <section class="panel">
+    <h2>Mein YouTube-Verlauf</h2>
+    <p class="s" style="margin:0 0 8px">Am vollständigsten: <b>Google Takeout</b> → nur „YouTube und YouTube Music“ → Verlauf,
+      Format JSON → Datei <code>watch-history.json</code> hier auswählen. Oder die Verlaufsseite auf youtube.com
+      (bzw. myactivity.google.com) markieren, kopieren und einfügen.
+      Daraus entstehen deine Vorlieben: Themen, die oft vorkommen, werden als Interessen angelegt (z. B. True Crime, Comedy, US-Politik),
+      oft gesehene Kanäle kommen in den Pool. Einfügen geht beliebig oft, auch in Teilen – nichts wird doppelt gezählt.
+      Die Videos selbst kommen nicht ins Programm. Alles bleibt auf diesem Rechner.</p>
+    <div class="row"><input type="file" id="hist-file" accept=".json,.html,.htm"></div>
+    <textarea id="hist-text" spellcheck="false" style="min-height:90px" placeholder="Verlauf hier einfügen (Strg+A, Strg+C auf youtube.com/feed/history) …"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="btn-hist-clear" class="small">Verlauf vergessen</button>
+      <button id="btn-hist" class="primary" style="margin-left:auto">Übernehmen</button>
+    </div>
+    <div class="msg" id="hist-msg"></div>
+    <div class="log" id="hist-top"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Beschaffung &amp; Archiv <button class="small" id="btn-fetch">Jetzt beschaffen</button></h2>
+    <dl class="stats" id="stats"></dl>
+    <h2 style="margin-top:14px">Suchwege heute</h2>
+    <div id="paths"></div>
+    <div class="msg" id="fetch-state" style="margin-top:8px"></div>
+    <div class="log" id="searches" style="margin-top:6px"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Kanäle</h2>
+    <div class="row">
+      <input id="ch-q" placeholder="Kanal suchen …">
+      <select id="ch-status">
+        <option value="">alle</option>
+        <option value="pool">im Pool</option>
+        <option value="probe">auf Probe</option>
+        <option value="entdeckt">entdeckt</option>
+        <option value="zurueckgestellt">zurückgestellt</option>
+        <option value="ausgeschlossen">ausgeschlossen</option>
+      </select>
+    </div>
+    <div id="channels" class="chlist"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Gespeichert <span class="muted" id="gs-zahl" style="font-weight:400"></span></h2>
+    <div class="gs-liste" id="gs-liste"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Gesendet</h2>
+    <div class="log" id="history"></div>
+    <details>
+      <summary>Ereignisprotokoll</summary>
+      <div class="log" id="log" style="margin-top:6px"></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h2>Einstellungen</h2>
+    <div class="row">
+      <input id="key" type="password" placeholder="YouTube Data API v3 – Schlüssel" autocomplete="off">
+      <button id="btn-key">Speichern</button>
+    </div>
+    <div class="row"><label style="color:var(--muted)"><input type="checkbox" id="lang-en"> Auch englischsprachige Videos senden</label></div>
+    <div class="msg" id="llm-state"></div>
+    <div class="mini-ki" id="mini-ki" style="display:none">
+      <div class="row"><b>Mini-KI</b> – für alle ohne eigenes Sprachmodell: ein kleines Qwen über Ollama. Läuft auf:
+        <label><input type="radio" name="mini-modus" value="cpu"> CPU</label>
+        <label><input type="radio" name="mini-modus" value="gpu"> Grafikkarte</label>
+        <label><input type="radio" name="mini-modus" value="aus"> aus</label></div>
+      <div class="msg" id="mini-info"></div>
+      <div class="row" id="mini-laden-row" style="display:none"><button id="btn-mini-laden">Mini-KI laden</button></div>
+    </div>
+    <div class="row"><label style="color:var(--muted)"><input type="checkbox" id="llm-bg"> Analyst im Hintergrund
+      (bewertet laufend alle Videos – belastet das Modell dauerhaft)</label></div>
+    <div class="row" id="llm-key-row" style="display:none">
+      <input id="llm-key" type="password" placeholder="LM Studio – API-Schlüssel (Developer → Server-Einstellungen)" autocomplete="off">
+      <button id="btn-llm-key">Speichern</button>
+    </div>
+    <div class="row">
+      <input id="tmdb-key" type="password" placeholder="TMDB – API-Schlüssel oder Lesezugriffs-Token (deutsche Filmplakate)" autocomplete="off">
+      <button id="btn-tmdb-key">Speichern</button>
+    </div>
+    <div class="msg" id="tmdb-state"></div>
+    <div class="msg" id="cfg-msg"></div>
+    <div class="msg" id="data-dir"></div>
+  </section>
+</div>
+
+<div id="fb-koppel" class="fb-koppel" hidden>
+  <div class="fb-karte">
+    <h3>Fernbedienung koppeln</h3>
+    <div class="fb-qr" id="fb-qr"></div>
+    <div class="fb-code" id="fb-code">----</div>
+    <p class="s">QR-Code mit der Handy-Kamera scannen – die Fernbedienung öffnet sich im Browser.<br>
+      Tipp: im Browser-Menü „Zum Startbildschirm hinzufügen“, dann liegt sie wie eine App bereit.</p>
+    <p class="s" id="fb-adresse"></p>
+    <p class="s" id="fb-rest"></p>
+    <button id="btn-fb-zu">Schließen</button>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const sessionId = Math.random().toString(36).slice(2, 10);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtDur = (s) => {
+  if (s == null) return "?";
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+};
+const fmtMin = (s) => s >= 3600 ? `${Math.floor(s / 3600)} Std. ${Math.round((s % 3600) / 60)} Min.` : `${Math.max(1, Math.round(s / 60))} Min.`;
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+const FORMAT = { nachricht: "Nachricht", kurzbeitrag: "Kurzbeitrag", reportage: "Reportage", doku: "Dokumentation" };
+let KINDS = { oeffentlich: "öffentlich-rechtlich", verlag: "Verlag / Privatsender", unabhaengig: "unabhängiger Journalismus",
+  erklaer: "Erklärformat", kommentar: "Kommentar / Meinung" };
+const CH_STATUS = { pool: "Pool", probe: "Probe", zurueckgestellt: "zurück", ausgeschlossen: "aus" };
+const PATHS = { interesse: "Interessen", umfeld: "Umfeld", kanal: "Kanäle", ereignis: "Ereignisse", themen: "Themen" };
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { reason: data.reason });
+  return data;
+}
+function toast(text) { $("toast").textContent = text; clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").textContent = "", 6000); }
+
+// ------------------------------------------------------------------ Programm
+let program = { current: null, upcoming: [], directives: [] };
+const BN = { eil: null, eilDaten: null, eilZeit: 0, ansage: null, timer: null, schlange: [] };
+const DIR_ICON = { boost_topic: "➕", boost_channel: "➕", prefer_format: "➕", dampen_topic: "➖", max_length: "⏱" };
+
+function renderProgram() {
+  const c = program.current;
+  $("now-reason").textContent = c ? c.reason || "" : "";
+  $("now-reason").className = "reason " + (c ? c.kind : "");
+  $("now-title").textContent = c ? c.title : (powered ? "Programm wird zusammengestellt …" : "Noch kein Programm");
+  $("now-meta").textContent = c ? [c.channel_title + (c.channel_kind ? ` (${KINDS[c.channel_kind] || c.channel_kind})` : ""),
+    FORMAT[c.format] || c.format, fmtDur(c.duration_s), ...c.topic_labels, c.clickbait >= 0.6 ? "reißerisch" : ""]
+    .filter(Boolean).join(" · ") : "";
+  $("now-summary").textContent = c?.summary || "";
+  const nx = program.upcoming?.[0];
+  $("ansage").textContent = nx?.ansage ? `🎙 ${nx.ansage}` : "";
+  if (nx?.ansage && nx.ansage !== BN.ansage) { BN.ansage = nx.ansage; banner("ansage", "IM ANSCHLUSS", nx.ansage, nx.title); }
+  $("btn-star").classList.toggle("on", c?.channel_status === "pool");
+  $("btn-up").classList.toggle("on", !!c && bewertet[c.id] === "up");
+  $("btn-down").classList.toggle("on", !!c && $("why").classList.contains("open"));
+
+  $("directives").innerHTML = program.directives.map((d) =>
+    `<div class="directive"><span>${DIR_ICON[d.kind] || "⛔"} ${esc(d.label)} <span style="color:var(--muted)">bis ${fmtTime(d.until)}</span></span>` +
+    `<button class="small" data-undir="${d.id}">aufheben</button></div>`).join("");
+
+  renderSender(program.sender);
+  const items = [c, ...program.upcoming].filter(Boolean);
+  $("prog").innerHTML = items.length ? items.map((it, i) =>
+    `<li class="${i === 0 && c ? "current" : ""}"><span class="t">${i === 0 && c ? "Jetzt" : fmtTime(it.start)}</span>` +
+    `<div><div class="n" title="${esc(it.title)}">${esc(it.title)}</div>` +
+    `<div class="m"><span class="reason ${it.kind}">${esc(it.reason || "")}</span><br>${esc(it.channel_title)} · ${fmtMin(it.duration_s || 0)}</div></div>` +
+    (i === 0 && c ? "" : `<button class="small skip-x" data-skipplan="${it.id}" title="Aus der Vorschau streichen – zählt leicht als „kein Interesse“">✕</button>`) +
+    `</li>`
+  ).join("") + (program.later || []).map((s) =>
+    `<li class="slot"><span class="t">${fmtTime(s.start)}</span><div><div class="n">${esc(s.name)}</div>` +
+    `<div class="m">${esc(s.description || "")}</div></div></li>`).join("")
+    : `<li class="empty" style="display:block">${powered ? "Das Archiv wird gerade gefüllt – das Programm startet automatisch." : "Noch nicht eingeschaltet."}</li>`;
+  renderZeit(program.sendeverwaltung);
+  renderEil(program.eilmeldung);
+  const b = program.block;
+  $("blockline").textContent = b ? `Jetzt: ${b.name}${b.theme ? " · Themenabend " + b.theme : ""}` : "";
+}
+// Eilmeldung: rote Zeile über der laufenden Sendung, solange sie gilt (6 Stunden)
+function renderEil(e) {
+  if (e === undefined) return;
+  if (!e) BN.eil = null;
+  else if (e.titel !== BN.eil) { BN.eil = e.titel; eilBanner(e); }
+  $("eil").innerHTML = e ? `<b>EILMELDUNG</b> ${esc(e.titel)}<div class="s">${e.kanaele.length} Sender berichten seit ${fmtTime(e.seit)}: ` +
+    `${esc(e.kanaele.slice(0, 4).join(", "))}${e.kanaele.length > 4 ? " …" : ""}` +
+    ` · ${e.eingeplant ? "im Programm" : esc(e.hinweis || "wird eingeplant")}${e.weitere ? ` · ${e.weitere} weitere` : ""}</div>` : "";
+}
+// Banner im Bild: Eilmeldung und Ansage kurz einblenden; wartet, solange die Bauchbinde oder ein anderes Banner steht
+const BN_DAUER_MS = 9000, BN_WIEDERHOLEN_MS = 15 * 60 * 1000;
+function eilBanner(e) {
+  BN.eilDaten = e; BN.eilZeit = Date.now();
+  if (program.current?.kind === "eilmeldung") return;          // läuft gerade selbst: kein Banner darüber
+  banner("eil", "EILMELDUNG", e.titel, `${e.kanaele.length} Sender berichten seit ${fmtTime(e.seit)}`);
+}
+function banner(art, marke, titel, zusatz = "") {
+  BN.schlange = BN.schlange.filter((b) => b.art !== art);
+  BN.schlange.push({ art, marke, titel, zusatz });
+  bannerWeiter();
+}
+function bannerWeiter() {
+  const el = $("banner");
+  if (!BN.schlange.length || el.classList.contains("an")) return;
+  if (!powered || $("bauchbinde").classList.contains("an")) { clearTimeout(BN.warten); BN.warten = setTimeout(bannerWeiter, 2000); return; }
+  const b = BN.schlange.shift();
+  el.className = "banner " + b.art;
+  // dieselbe Meldung erscheint auf dem Display der Handy-Fernbedienung
+  FB.meldung = { art: b.art, marke: b.marke, titel: b.titel, zusatz: b.zusatz, ts: Date.now() };
+  api("/api/fernbedienung/zustand", fbZustand()).catch(() => {});
+  $("bn-marke").textContent = b.marke;
+  $("bn-titel").textContent = b.titel;
+  $("bn-zusatz").textContent = b.zusatz;
+  void el.offsetWidth;
+  el.classList.add("an");
+  clearTimeout(BN.timer);
+  BN.timer = setTimeout(() => { el.classList.remove("an"); setTimeout(bannerWeiter, 1200); }, BN_DAUER_MS);
+}
+// Sender: Leiste über dem Bild, Umschalten per Klick oder Zifferntaste
+function renderSender(liste) {
+  if (!liste) return;
+  $("senderbar").innerHTML = liste.map((s) =>
+    `<button class="${s.aktiv ? "on" : ""}" data-sender="${esc(s.id)}" title="${esc(s.beschreibung || "")}">` +
+    `${s.taste ? `<kbd>${esc(s.taste)}</kbd>` : ""}${esc(s.name)}</button>`).join("");
+  tvEinpassen();                                       // Senderleiste kann umbrechen und den Fernseher verschieben
+}
+async function umschalten(id) {
+  const alt = (program.sender || []).find((s) => s.aktiv);
+  if (!id || alt?.id === id) return;
+  if (powered && program.current) logEvent("umschalten", { position: pos(), duration: dur(), payload: { von: alt?.id, nach: id } });
+  try {
+    program = await api("/api/sender", { id, position: powered && program.current ? pos() : null, linear: LIN.an });
+    renderProgram();
+    const neu = program.sender.find((s) => s.aktiv);
+    osd(`P${neu.taste || ""} ${neu.name.toUpperCase()}`);
+    if (powered && playerReady) playCurrent();
+  } catch (e) { toast(e.message); }
+}
+$("senderbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sender]"); if (b) umschalten(b.dataset.sender); });
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  if (e.key === "i") return info();
+  if (e.key === "f") return vollbild();
+  if (e.key === "t") return fernseher(!document.body.classList.contains("tv-modus"));
+  if (e.key === "r") return roehre(!document.body.classList.contains("roehre"));
+  if (e.key === "a") return antenne(!ANT.an);
+  if (KS.seite > 0) {                                   // im Kassettenstapel: Pfeiltasten blättern, Esc zurück
+    if (e.key === "Escape" || e.key === "l") return kassetten(false);
+    if (e.key === "ArrowRight") return stapelSeite(KS.seite + 1);
+    if (e.key === "ArrowLeft") return stapelSeite(KS.seite - 1);
+    return;
+  }
+  if (e.key === "l" && document.body.classList.contains("tv-modus")) return kassetten(true);
+  if (VT.seite > 0) {                                   // im Regal: Pfeiltasten blättern, Esc zurück zum Fernseher
+    if (e.key === "Escape" || e.key === "v") return videothek(false);
+    if (e.key === "ArrowLeft") return regalSeite(VT.seite + 1);
+    if (e.key === "ArrowRight") return regalSeite(VT.seite - 1);
+  } else if (e.key === "v" && document.body.classList.contains("tv-modus")) return videothek(true);
+  const s = (program.sender || []).find((x) => x.taste === e.key);
+  if (s) umschalten(s.id);
+});
+
+// ------------------------------------------------------------------ Fernbedienung (Handy)
+// Tasten vom Handy kommen über den Server (Long-Poll) und lösen dieselben Funktionen aus wie das Bedienfeld am Gerät.
+const FB = { nach: -1, timer: null, leds: null, sig: null };
+function fbAusfuehren(t, befehl = {}) {
+  if (t === "_gekoppelt") {                             // ein Handy hat sich eben gekoppelt
+    $("fb-koppel").hidden = true;
+    clearInterval(FB.timer);
+    toast(`Fernbedienung gekoppelt: ${befehl.name || "Handy"} – das Handy steuert jetzt den Fernseher.`);
+    osd("HANDY GEKOPPELT");
+    if (powered) bauchbinde();
+    return;
+  }
+  if (/^\d$/.test(t)) {
+    const s = (program.sender || []).find((x) => x.taste === t);
+    return s ? umschalten(s.id) : osd(`P${t} –`);
+  }
+  if (t === "power") {
+    if (!powered) return $("btn-power").click();
+    ausschalten("fernbedienung"); return osd("AUS");
+  }
+  if (t === "mute") {
+    if (!player?.isMuted) return osd("TON –");
+    if (player.isMuted()) { player.unMute(); osd("TON AN", player.getVolume?.() ?? null); }
+    else { player.mute(); osd("TON AUS"); }
+    return;
+  }
+  if (t === "pause" || t === "play") {
+    if (!player?.getPlayerState) return osd(powered ? "BITTE WARTEN" : "AUS");
+    if (t === "pause" && player.getPlayerState() === 1) { player.pauseVideo(); osd("❚❚ PAUSE"); }
+    else if (t === "play" || player.getPlayerState() === 2) { player.playVideo(); osd("▶ WIEDERGABE"); }
+    return;
+  }
+  if (t === "ansicht") return fernseher(!document.body.classList.contains("tv-modus"));
+  if (t === "zurueck") {
+    if (KS.seite > 0) return kassetten(false);
+    if (VT.seite > 0) return videothek(false);
+    return osd("ZURÜCK");
+  }
+  pultAktion(t);
+}
+function fbZustand() {
+  const aktiv = (program.sender || []).find((s) => s.aktiv);
+  return { an: powered, titel: program.current?.title || null, kanal: aktiv ? `P${aktiv.taste || ""} ${aktiv.name}` : null,
+    leds: (FB.leds || "").split(",").filter(Boolean), oldschool: document.body.classList.contains("tv-modus"),
+    meldung: FB.meldung && Date.now() - FB.meldung.ts < 60000 ? FB.meldung : null };
+}
+async function fbSchleife() {
+  try {
+    const r = await api("/api/fernbedienung/warte", { nach: FB.nach, zustand: fbZustand() });
+    FB.nach = r.nach;
+    for (const b of r.befehle || []) { try { fbAusfuehren(b.taste, b); } catch (e) { console.warn("Fernbedienung", e); } }
+    setTimeout(fbSchleife, 50);
+  } catch (e) { setTimeout(fbSchleife, 3000); }
+}
+setTimeout(fbSchleife, 1000);   // erst wenn die ganze Seite geladen ist (player, powered …)
+async function fbKoppeln() {
+  try {
+    const r = await api("/api/fernbedienung/code", {});
+    $("fb-qr").innerHTML = r.qr;
+    $("fb-code").textContent = r.code;
+    $("fb-adresse").textContent = `Adresse des Fernsehers: ${r.ip}${r.port === 8770 ? "" : ":" + r.port}`;
+    $("fb-koppel").hidden = false;
+    const ende = Date.now() + r.gueltig_s * 1000;
+    clearInterval(FB.timer);
+    FB.timer = setInterval(() => {
+      const rest = Math.round((ende - Date.now()) / 1000);
+      if (rest <= 0 || $("fb-koppel").hidden) { clearInterval(FB.timer); $("fb-koppel").hidden = true; return; }
+      $("fb-rest").textContent = `Gültig noch ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, "0")} Min.`;
+    }, 500);
+    $("fb-info").textContent = r.geraete ? `${r.geraete} Handy(s) gekoppelt` : "";
+  } catch (e) { toast(e.message); }
+}
+$("btn-fb-koppeln").onclick = fbKoppeln;
+$("btn-fb-erhalten").onclick = fbKoppeln;                    // „Fernbedienung erhalten“: QR-Code zum Koppeln (Fernbedienung im Handy-Browser)
+$("btn-fb-zu").onclick = () => { $("fb-koppel").hidden = true; };
+$("btn-fb-entkoppeln").onclick = async () => {
+  if (!confirm("Alle gekoppelten Handys entkoppeln? Sie brauchen danach einen neuen Code.")) return;
+  try { const r = await api("/api/fernbedienung/entkoppeln", {}); toast(`${r.entkoppelt} Handy(s) entkoppelt`); $("fb-info").textContent = ""; }
+  catch (e) { toast(e.message); }
+};
+
+// ------------------------------------------------------------------ Bauchbinde
+// Beim Start jeder Sendung ein paar Sekunden einblenden, kurz vor Schluss noch einmal mit „Im Anschluss“;
+// jederzeit mit Taste i oder ℹ.
+const BB_DAUER_MS = 8000;
+const KIND_MARKE = { eilmeldung: ["EILMELDUNG", true], fortsetzung: ["FORTSETZUNG"], nachholung: ["VERPASST"],
+  entdeckung: ["ENTDECKUNG"], themenabend: ["THEMENABEND"], favorit: ["FAVORIT"], nachrichten: ["NACHRICHTEN"],
+  film: ["VIDEOTHEK"], spielfilm: ["SPIELFILM"], serie: ["SERIE"], trailer: ["TRAILER"], vorspann: ["VORSPANN"], gespeichert: ["GESPEICHERT"] };
+let bbTimer = null, bbUhr = null, bbStart = null, bbEnde = null;
+function bauchbinde(modus = "start") {
+  const c = program.current;
+  if (!c || !powered) return;
+  const sender = (program.sender || []).find((x) => x.aktiv);
+  const uhr = () => { $("bb-uhr").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); };
+  uhr();
+  $("bb-sender").textContent = sender ? sender.name : "";
+  $("bb-kanal").textContent = [c.channel_title, c.channel_kind ? KINDS[c.channel_kind] || c.channel_kind : ""].filter(Boolean).join(" · ");
+  const live = !!c.live_max_s;
+  const marken = [live ? ["LIVE", true] : null, KIND_MARKE[c.kind] || null].filter(Boolean);
+  $("bb-titel").innerHTML = marken.map(([t, rot]) => `<span class="bb-marke${rot ? " rot" : ""}">${t}</span>`).join("") + esc(c.title);
+  const d = dur(), p = pos();
+  const rest = d && p != null ? d - p : null;
+  const ende = rest != null && !live ? new Date(Date.now() + rest * 1000) : null;
+  const vom = c.published_at ? new Date(c.published_at).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" }) : "";
+  $("bb-meta").textContent = [
+    FORMAT[c.format] || (live ? "Livestream" : c.format),
+    live ? "" : fmtMin(c.duration_s || d || 0),
+    ende ? "bis " + ende.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "",
+    c.start_s ? `fortgesetzt ab ${fmtDur(c.start_s)}` : "",
+    vom ? `vom ${vom}` : "",
+    ...(c.topic_labels || []).slice(0, 2),
+    c.block_name || "",
+  ].filter(Boolean).join(" · ");
+  const nx = program.upcoming?.[0];
+  $("bb-danach").textContent = nx ? `${modus === "ende" ? "Gleich" : "Im Anschluss"}: ${nx.title}` : "";
+  $("bauchbinde").classList.add("an");
+  clearTimeout(bbTimer); clearInterval(bbUhr);
+  bbUhr = setInterval(uhr, 1000);
+  bbTimer = setTimeout(() => { $("bauchbinde").classList.remove("an"); clearInterval(bbUhr); }, BB_DAUER_MS);
+}
+// INFO: Bauchbinde einblenden und die Programmspalte ein- bzw. ausklappen (Wahl merkt sich dieser Browser)
+function programmSpalte(zu) {
+  document.body.classList.toggle("prog-zu", zu);
+  try { localStorage.setItem("prog-zu", zu ? "1" : ""); } catch (e) {}
+  if (document.body.classList.contains("tv-modus")) requestAnimationFrame(() => { tvEinpassen(); tastenBeschriftungEinpassen(); });
+}
+try { if (localStorage.getItem("prog-zu")) document.body.classList.add("prog-zu"); } catch (e) {}
+// Fernseher ganz ins Fenster einpassen: Breite aus der freien Höhe unter Kopfzeile und Senderleiste
+function tvEinpassen() {
+  const r = $("tv-rahmen");
+  if (!document.body.classList.contains("tv-modus") || document.fullscreenElement) return;
+  const oben = r.getBoundingClientRect().top + scrollY;
+  const frei = Math.max(240, innerHeight - oben - 12);
+  r.style.setProperty("--tv-max", `${Math.floor(frei * 1408 / 768)}px`);
+}
+addEventListener("resize", () => requestAnimationFrame(tvEinpassen));
+function info() { bauchbinde(); programmSpalte(!document.body.classList.contains("prog-zu")); }
+function bauchbindeVerstecken() { clearTimeout(bbTimer); clearInterval(bbUhr); $("bauchbinde").classList.remove("an"); }
+// vom Player aufgerufen: Start einer neuen Sendung und kurz vor ihrem Ende
+function bauchbindeTakt() {
+  const c = program.current;
+  if (!c || loadedId !== c.id) return;
+  if (bbStart !== c.id) { bbStart = c.id; setTimeout(() => bauchbinde("start"), 1500); return; }
+  const d = dur(), p = pos();
+  if (bbEnde !== c.id && !c.live_max_s && d > 240 && p != null && d - p < 75 && d - p > 20) {
+    bbEnde = c.id; bauchbinde("ende");
+    const nx = program.upcoming?.[0];
+    if (nx?.ansage) banner("ansage", "GLEICH", nx.ansage, nx.title);
+  }
+  if (BN.eil && BN.eilDaten && Date.now() - BN.eilZeit > BN_WIEDERHOLEN_MS) eilBanner(BN.eilDaten);
+}
+function vollbild() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else (document.body.classList.contains("tv-modus") ? $("tv-rahmen") : document.querySelector(".screen"))
+    .requestFullscreen?.().catch(() => {});
+}
+// Fernseher-Ansicht an/aus; die Wahl merkt sich nur dieser Browser
+function tastenBeschriftungEinpassen() {
+  for (const em of document.querySelectorAll("#tv-pult .pt button em")) {
+    em.style.fontSize = "";
+    const frei = em.parentElement.clientWidth - 4, breit = em.scrollWidth;
+    if (frei > 0 && breit > frei) em.style.fontSize = `${(0.68 * frei / breit).toFixed(3)}cqw`;
+  }
+}
+function fernseher(an) {
+  if (!an) { videothek(false); kassetten(false); }
+  document.body.classList.toggle("tv-modus", an);
+  if (an) requestAnimationFrame(() => { tvEinpassen(); tastenBeschriftungEinpassen(); });
+  $("btn-tv").classList.toggle("on", an);
+  try { localStorage.setItem("tv-modus", an ? "1" : ""); } catch (e) {}
+}
+try { if (localStorage.getItem("tv-modus")) fernseher(true); } catch (e) {}
+function roehre(an) {
+  document.body.classList.toggle("roehre", an);
+  $("btn-roehre").classList.toggle("on", an);
+  try { localStorage.setItem("roehre", an ? "1" : ""); } catch (e) {}
+}
+try { if (localStorage.getItem("roehre")) roehre(true); } catch (e) {}
+$("btn-roehre").onclick = () => roehre(!document.body.classList.contains("roehre"));
+
+// Antenne: schwacher Grundschnee, dazu in zufälligen Abständen (4–14 s) eine kurze Störung von 0,3–1,6 s –
+// ein paar wandernde Rauschstreifen und ein leichtes seitliches Verziehen. Das Bild bleibt immer sichtbar.
+const ANT = { an: false, raf: null, naechste: 0, bis: 0, streifen: [] };
+function antenne(an) {
+  ANT.an = an;
+  document.body.classList.toggle("antenne", an);
+  $("btn-antenne").classList.toggle("on", an);
+  try { localStorage.setItem("antenne", an ? "1" : ""); } catch (e) {}
+  cancelAnimationFrame(ANT.raf);
+  $("player").style.transform = "";
+  if (an) { ANT.naechste = performance.now() + 1500; ANT.raf = requestAnimationFrame(antenneBild); }
+}
+function antenneBild(t) {
+  if (!ANT.an) return;
+  ANT.raf = requestAnimationFrame(antenneBild);
+  if (document.hidden) return;
+  const cv = $("antenne-rauschen"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const img = g.createImageData(W, H), d = img.data;
+  // Grundschnee: kaum sichtbar
+  for (let i = 0; i < d.length; i += 4) {
+    if (Math.random() < 0.06) { const v = 150 + Math.random() * 105; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 22; }
+  }
+  if (t > ANT.naechste) {                       // neue Störung beginnen
+    const n = 1 + Math.floor(Math.random() * 3);
+    ANT.streifen = Array.from({ length: n }, () => ({
+      y: Math.random() * H, h: 1 + Math.random() * 5, v: (Math.random() - 0.5) * 1.6, dichte: 0.25 + Math.random() * 0.4 }));
+    ANT.bis = t + 300 + Math.random() * 1300;
+    ANT.naechste = ANT.bis + 4000 + Math.random() * 10000;
+  }
+  const stoerung = t < ANT.bis;
+  if (stoerung) {
+    for (const s of ANT.streifen) {
+      s.y = (s.y + s.v + H) % H;
+      const y0 = Math.floor(s.y), y1 = Math.min(H, y0 + Math.ceil(s.h));
+      for (let y = y0; y < y1; y++) {
+        const versatz = Math.floor(Math.random() * W);     // Streifen ist ungleichmäßig, mal dichter, mal Lücken
+        for (let x = 0; x < W; x++) {
+          if (Math.random() > s.dichte * (0.5 + 0.5 * Math.sin((x + versatz) / 9))) continue;
+          const i = (y * W + x) * 4, v = 170 + Math.random() * 85;
+          d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 70 + Math.random() * 90;
+        }
+      }
+    }
+    $("player").style.transform = Math.random() < 0.35 ? `translateX(${(Math.random() - 0.5) * 5}px) skewX(${(Math.random() - 0.5) * 0.8}deg)` : "";
+  } else if ($("player").style.transform) $("player").style.transform = "";
+  g.putImageData(img, 0, 0);
+}
+try { if (localStorage.getItem("antenne")) antenne(true); } catch (e) {}
+
+// Kontrast (Tasten KONTRAST + / –): 50 bis 150 % in Zehnerschritten, wird gemerkt
+const KONTRAST = { wert: 100 };
+function kontrast(w) {
+  KONTRAST.wert = Math.max(50, Math.min(150, Math.round(w / 10) * 10));
+  $("tv-rahmen").style.setProperty("--kontrast", KONTRAST.wert / 100);
+  try { localStorage.setItem("kontrast", String(KONTRAST.wert)); } catch (e) {}
+  osd("KONTRAST", KONTRAST.wert, 50, 150, `${KONTRAST.wert} %`);
+}
+try {
+  const k = +localStorage.getItem("kontrast");
+  if (k && k !== 100) { KONTRAST.wert = Math.max(50, Math.min(150, k)); $("tv-rahmen").style.setProperty("--kontrast", KONTRAST.wert / 100); }
+} catch (e) {}
+
+// Tastenklick: jede Taste am Gerät klickt hörbar (im Browser erzeugt, keine Tondatei). Ein kurzer, heller
+// Anschlag aus gefiltertem Rauschen plus ein leises tiefes „Tock“ der Mechanik; jedes Mal minimal anders.
+const KLICK = { ctx: null, rauschen: null };
+function tastenKlick() {
+  try {
+    if (!KLICK.ctx) {
+      KLICK.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const n = Math.floor(KLICK.ctx.sampleRate * 0.03);
+      KLICK.rauschen = KLICK.ctx.createBuffer(1, n, KLICK.ctx.sampleRate);
+      const d = KLICK.rauschen.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    }
+    const ctx = KLICK.ctx, t = ctx.currentTime;
+    if (ctx.state === "suspended") ctx.resume();
+    const laut = 0.75 + Math.random() * 0.25;
+    const q = ctx.createBufferSource(); q.buffer = KLICK.rauschen; q.playbackRate.value = 0.9 + Math.random() * 0.25;
+    const hp = ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 2600 + Math.random() * 900; hp.Q.value = 1.4;
+    const g1 = ctx.createGain(); g1.gain.value = 0.55 * laut;
+    q.connect(hp).connect(g1).connect(ctx.destination); q.start(t);
+    const o = ctx.createOscillator(); o.type = "triangle";
+    o.frequency.setValueAtTime(190 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.035);
+    const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.22 * laut, t + 0.003);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(g2).connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+  } catch (e) {}
+}
+$("tv-pult").addEventListener("pointerdown", (e) => { if (e.button === 0 && e.target.closest("button")) tastenKlick(); });
+$("tv-pult").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat && e.target.closest("button")) tastenKlick(); });
+
+// Lautsprecher-Abdeckung und VU-Meter. Hinweis: Den Ton im YouTube-Player kann eine Webseite nicht abhören (fremde
+// Herkunft, offizieller Player) – die Anzeige folgt deshalb Wiedergabe und Lautstärke: läuft das Video, tanzen die
+// Dioden in einem musik-/sprachähnlichen Verlauf, skaliert mit der eingestellten Lautstärke; Pause oder stumm = still.
+// Segmente im VU-Bild (static/vu_an.jpg / vu_aus.jpg), je Kanal von unten nach oben: 11 grün, 3 gelb, 3 rot – x, y, Breite, Höhe in %
+const VU_SEG = [[32, 54.67], [13.33, 13.17]], VU_ZEILEN = [[76.77,3.39],[72.58,4.11],[69.35,3.06],[66.45,2.98],[63.23,3.39],[58.95,4.11],
+  [55.4,3.39],[51.21,4.03],[47.9,3.15],[43.63,4.03],[40.16,3.31],[34.35,3.47],[31.61,2.9],[28.23,3.55],[22.42,3.47],[16.61,3.55],[10.73,3.55]];
+const VU_DIODEN = VU_ZEILEN.length;
+const VU = { offen: false, raf: null, pegel: [0, 0], spitze: [0, 0], spitzeBis: [0, 0], phase: Math.random() * 100, zuletzt: 0 };
+function vuBauen() {
+  const kanal = (k) => `<div class="vu-kanal">` + VU_ZEILEN.map(([y, h]) =>
+    `<i style="--x:${VU_SEG[0][k]};--y:${y};--b:${VU_SEG[1][k]};--h:${h}"></i>`).join("") + `</div>`;
+  $("ls-vu").innerHTML = `<div class="vu-bild">${kanal(0)}${kanal(1)}</div>`;
+}
+function lautsprecher(an) {
+  VU.offen = an;
+  const r = $("tv-rahmen");
+  r.classList.toggle("ls-offen", an);
+  r.classList.toggle("ls-zu", !an);
+  $("ls-abdeckung").setAttribute("aria-label", an ? "Lautsprecherabdeckung aufsetzen" : "Lautsprecherabdeckung abnehmen – VU-Meter zeigen");
+  try { localStorage.setItem("lautsprecher-offen", an ? "1" : ""); } catch (e) {}
+  cancelAnimationFrame(VU.raf);
+  if (an) { if (!$("ls-vu").firstChild) vuBauen(); VU.raf = requestAnimationFrame(vuBild); }
+}
+function vuZiel(t, kanal) {
+  // Lautheit aus mehreren langsamen und schnellen Schwankungen (Silben, Takt, Phrasen) + zufällige Spitzen
+  const p = VU.phase + kanal * 0.37, s = t / 1000;
+  let x = 0.58 + 0.16 * Math.sin(s * 1.3 + p) + 0.12 * Math.sin(s * 4.7 + p * 2) + 0.1 * Math.sin(s * 9.1 + p * 3)
+    + (Math.random() - 0.5) * 0.28;
+  if (Math.random() < 0.025) x += 0.25 + Math.random() * 0.2;
+  if (Math.sin(s * 0.45 + p) > 0.93) x *= 0.35;                 // kurze leise Stellen
+  return Math.max(0, Math.min(1.05, x));
+}
+function vuBild(t) {
+  if (!VU.offen) return;
+  VU.raf = requestAnimationFrame(vuBild);
+  if (document.hidden || t - VU.zuletzt < 33) return;           // ~30 Bilder/s genügen
+  VU.zuletzt = t;
+  let laut = 0;
+  try {
+    if (powered && player?.getPlayerState?.() === 1 && !player.isMuted?.()) laut = (player.getVolume?.() ?? 100) / 100;
+  } catch (e) {}
+  const kanaele = $("ls-vu").querySelectorAll(".vu-kanal");
+  kanaele.forEach((k, n) => {
+    const ziel = laut ? vuZiel(t, n) * (0.35 + 0.65 * Math.sqrt(laut)) : 0;
+    VU.pegel[n] = ziel > VU.pegel[n] ? ziel : VU.pegel[n] * 0.86 + ziel * 0.14;   // schnell hoch, langsam runter
+    const an = Math.round(VU.pegel[n] * VU_DIODEN);
+    if (an >= VU.spitze[n] || t > VU.spitzeBis[n]) { VU.spitze[n] = an; VU.spitzeBis[n] = t + 900; }
+    k.querySelectorAll("i").forEach((d, i) => d.classList.toggle("an", i < an || (i === VU.spitze[n] - 1 && i > 0)));
+  });
+}
+try { if (localStorage.getItem("lautsprecher-offen")) lautsprecher(true); } catch (e) {}
+
+// Farbe (Tasten FARBE + / –): 0 % (schwarz-weiß) bis 200 % in Zehnerschritten, wird gemerkt
+const FARBE = { wert: 100 };
+function farbe(w) {
+  FARBE.wert = Math.max(0, Math.min(200, Math.round(w / 10) * 10));
+  $("tv-rahmen").style.setProperty("--farbe", FARBE.wert / 100);
+  try { localStorage.setItem("farbe", String(FARBE.wert)); } catch (e) {}
+  osd(FARBE.wert ? "FARBE" : "FARBE · SCHWARZ-WEISS", FARBE.wert, 0, 200, `${FARBE.wert} %`);
+}
+try {
+  const f = localStorage.getItem("farbe");
+  if (f !== null && f !== "" && +f !== 100) {
+    FARBE.wert = Math.max(0, Math.min(200, +f || 0)); $("tv-rahmen").style.setProperty("--farbe", FARBE.wert / 100);
+  }
+} catch (e) {}
+
+// VHS-Bandstörungen: Ist die Taste VIDEO an, wirken Videothek-Filme und Trailer wie von einer abgenudelten Kassette –
+// gleich zu Beginn ein paar Störungen (Spurlage findet sich), danach nur hin und wieder (alle 40–150 s) kurz.
+// Der FSK-Vorspann bleibt ungestört. Das Bild wird nur verschoben/verzogen, nie ausgeblendet.
+const VHS = { raf: null, sendung: null, naechste: 0, bis: 0, anfangBis: 0, band: null, aktiv: false };
+const VHS_ARTEN = new Set(["film", "trailer"]);
+function vhsSoll() {
+  const c = program.current;
+  return !!(VT.vorspann && powered && c && VHS_ARTEN.has(c.kind));
+}
+function vhsStart() {                         // beim Abspielen (YouTube meldet „playing“)
+  if (!vhsSoll()) return vhsAus();
+  const c = program.current, t = performance.now();
+  if (VHS.sendung !== c.id) {                 // neue Kassette: Anfangsphase mit gehäuften Störungen
+    VHS.sendung = c.id;
+    VHS.anfangBis = t + 9000 + Math.random() * 5000;
+    VHS.naechste = t + 200 + Math.random() * 600;
+  }
+  if (!VHS.aktiv) { VHS.aktiv = true; document.body.classList.add("vhs-band"); VHS.raf = requestAnimationFrame(vhsBild); }
+}
+function vhsAus() {
+  VHS.aktiv = false;
+  cancelAnimationFrame(VHS.raf);
+  document.body.classList.remove("vhs-band");
+  const pl = $("player"); pl.style.translate = ""; pl.style.scale = ""; pl.style.removeProperty("--vhs-f");
+}
+function vhsBild(t) {
+  if (!VHS.aktiv) return;
+  if (!vhsSoll()) return vhsAus();
+  VHS.raf = requestAnimationFrame(vhsBild);
+  if (document.hidden) return;
+  const cv = $("vhs-stoerung"), g = cv.getContext("2d"), W = cv.width, H = cv.height, pl = $("player");
+  if (t > VHS.naechste && t > VHS.bis) {      // neue Störung
+    const anfang = t < VHS.anfangBis;
+    VHS.bis = t + (anfang ? 350 + Math.random() * 1100 : 250 + Math.random() * 900);
+    VHS.naechste = VHS.bis + (anfang ? 400 + Math.random() * 1800 : 40000 + Math.random() * 110000);
+    VHS.band = { y: H * (0.55 + Math.random() * 0.45), h: H * (0.04 + Math.random() * 0.1), v: -(0.6 + Math.random() * 2.2),
+      stark: anfang ? 0.7 + Math.random() * 0.3 : 0.35 + Math.random() * 0.5, farbe: Math.random() < 0.5 };
+  }
+  if (t >= VHS.bis) {                         // ruhig: alles zurücksetzen (nur einmal)
+    if (pl.style.translate || pl.style.getPropertyValue("--vhs-f") || pl.style.scale) {
+      pl.style.translate = ""; pl.style.scale = ""; pl.style.removeProperty("--vhs-f"); }
+    if (VHS.band) { g.clearRect(0, 0, W, H); VHS.band = null; }
+    return;
+  }
+  const b = VHS.band, img = g.createImageData(W, H), d = img.data;
+  b.y += b.v;
+  if (b.y + b.h < 0) b.y = H;
+  // Spurlage-Band: helle, zerrissene Linien, die nach oben wandern
+  const y0 = Math.max(0, Math.floor(b.y)), y1 = Math.min(H, Math.floor(b.y + b.h));
+  for (let y = y0; y < y1; y++) {
+    const kante = 1 - Math.abs((y - b.y) / b.h - 0.5) * 2;           // in der Mitte am dichtesten
+    const versatz = Math.floor(Math.random() * W);
+    for (let x = 0; x < W; x++) {
+      if (Math.random() > b.stark * kante * (0.45 + 0.55 * Math.sin((x + versatz) / 13))) continue;
+      const i = (y * W + x) * 4, v = 190 + Math.random() * 65;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 90 + Math.random() * 140;
+    }
+  }
+  // Kopfumschaltung: unruhige Zeilen ganz unten
+  for (let y = H - 4; y < H; y++) {
+    const ruck = Math.floor((Math.random() - 0.3) * 30);
+    for (let x = Math.max(0, ruck); x < W; x++) {
+      if (Math.random() < 0.55) continue;
+      const i = (y * W + x) * 4, v = Math.random() < 0.5 ? 20 : 200 + Math.random() * 55;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 150;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  // Bild zittert seitlich und wird kurz gestaucht; mal mit verrutschten Farben
+  const zitter = (Math.random() - 0.5) * 9 * b.stark;
+  pl.style.translate = Math.random() < 0.6 ? `${zitter.toFixed(1)}px ${(Math.random() < 0.15 ? (Math.random() - 0.5) * 6 : 0).toFixed(1)}px` : "";
+  pl.style.scale = Math.random() < 0.25 ? `1 ${(1 + (Math.random() - 0.5) * 0.02).toFixed(3)}` : "";
+  if (b.farbe && Math.random() < 0.5)
+    pl.style.setProperty("--vhs-f", `saturate(${(1.3 + Math.random() * 0.6).toFixed(2)}) hue-rotate(${((Math.random() - 0.5) * 24).toFixed(0)}deg) contrast(1.08)`);
+  else pl.style.removeProperty("--vhs-f");
+}
+$("btn-antenne").onclick = () => antenne(!ANT.an);
+$("btn-tv").onclick = () => fernseher(!document.body.classList.contains("tv-modus"));
+// Einblendung im Bild (2,5 s): Text, bei Reglern ein Balken aus 20 Strichen
+const OSD = { t: null };
+function osd(text, wert = null, min = 0, max = 100, anzeige = null) {
+  const o = $("osd");
+  if (!o) return;
+  o.querySelector(".osd-text").textContent = text;
+  const b = o.querySelector(".osd-balken");
+  if (wert === null) b.innerHTML = "";
+  else {
+    const n = 20, voll = Math.round(Math.max(0, Math.min(1, (wert - min) / (max - min))) * n);
+    b.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < voll ? "voll" : ""}"></i>`).join("") +
+      `<span>${esc(String(anzeige ?? wert))}</span>`;
+  }
+  o.classList.add("an");
+  clearTimeout(OSD.t);
+  OSD.t = setTimeout(() => o.classList.remove("an"), 2500);
+}
+const EIN_AUS = (an) => (an ? "EIN" : "AUS");
+$("tv-rahmen").addEventListener("click", (e) => {
+  const k = e.target.dataset?.tv;
+  if (k) pultAktion(k);
+});
+function pultAktion(k) {
+  const kiZiel = KI.an && !KI.bereit ? true : !KI.an, warAn = powered;
+  if (k === "power") { if (!powered) $("btn-power").click(); else bauchbinde(); }
+  else if (k === "ch+" || k === "ch-") {
+    const l = program.sender || [];
+    const i = l.findIndex((s) => s.aktiv);
+    if (l.length) umschalten(l[(i + (k === "ch+" ? 1 : l.length - 1)) % l.length].id);
+  } else if (k === "vol+" || k === "vol-") {
+    if (!player?.getVolume) return osd("LAUTSTÄRKE –");
+    const v = Math.max(0, Math.min(100, player.getVolume() + (k === "vol+" ? 10 : -10)));
+    player.setVolume(v); if (v > 0) player.unMute?.();
+    osd(v ? "LAUTSTÄRKE" : "TON AUS", v);
+  } else if (k === "kon+" || k === "kon-") kontrast(KONTRAST.wert + (k === "kon+" ? 10 : -10));
+  else if (k === "farbe+" || k === "farbe-") farbe(FARBE.wert + (k === "farbe+" ? 10 : -10));
+  else if (k === "input" || k === "info") info();
+  else if (k === "up") $("btn-up").click();
+  else if (k === "down") $("btn-down").click();
+  else if (k === "skip") $("btn-skip").click();
+  else if (k === "merken") $("btn-star").click();
+  else if (k === "sperren") $("btn-ban").click();
+  else if (k === "antenne") antenne(!ANT.an);
+  else if (k === "roehre") roehre(!document.body.classList.contains("roehre"));
+  else if (k === "vollbild") vollbild();
+  else if (k === "tv") fernseher(false);
+  else if (k === "linear") linearSchalten(!LIN.an);
+  else if (k === "programm") programmNeu();
+  else if (k === "videothek") videothek(true);
+  else if (k === "video") videoVorspann(!VT.vorspann);
+  else if (k === "ki") kiSchalten(KI.an && !KI.bereit ? true : !KI.an);
+  else if (k === "speichern") speichern();
+  else if (k === "laden") kassetten(true);
+  else if (k === "lautsprecher") { tastenKlick(); lautsprecher(!VU.offen); }
+  osdTaste(k, kiZiel, warAn);
+  pultLeds();
+}
+// Was die Taste bewirkt hat – Regler und Senderwechsel blenden selbst ein
+function osdTaste(k, kiZiel, warAn) {
+  const c = program.current;
+  const text = {
+    power: warAn ? "INFO" : "EIN",
+    info: document.body.classList.contains("prog-zu") ? "INFO · PROGRAMM ZU" : "INFO · PROGRAMM AUF",
+    up: c ? "DAUMEN HOCH" : null, down: c ? "DAUMEN RUNTER · GRUND?" : null, skip: c ? "WEITER ▶▶|" : null,
+    merken: c ? "KANAL MERKEN" : null, sperren: c ? "KANAL SPERREN?" : null,
+    antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")),
+    vollbild: "VOLLBILD", videothek: "VIDEOTHEK", video: "VHS-VORSPANN " + EIN_AUS(VT.vorspann),
+    ki: "KI " + EIN_AUS(kiZiel), speichern: c ? "SPEICHERN" : null, laden: "KASSETTEN",
+    linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …",
+  }[k];
+  if (text) osd(text);
+}
+// LINEAR: an = Umschalten wie beim echten Fernsehen (verlassener Sender läuft weiter, Einstieg mittendrin);
+// aus = der verlassene Sender wartet, zurück geht es an der alten Stelle weiter, ein anderer Sender beginnt von vorn
+const LIN = { an: localStorage.getItem("linear") !== "aus" };
+function linearSchalten(an) {
+  LIN.an = an;
+  localStorage.setItem("linear", an ? "an" : "aus");
+  toast(an ? "Linear: Sender laufen weiter, wenn du umschaltest" : "Linear aus: zurück an der Stelle, an der du warst");
+}
+async function pauseNachholen(p) {
+  const sek = (Date.now() - p.ab) / 1000;
+  if (sek < 5) return;
+  try {
+    const r = await api("/api/pause/fortsetzen", { position: p.pos, pause_s: sek });
+    program = r; renderProgram();
+    const min = Math.round(sek / 60);
+    const verpasst = min >= 1 ? `${min} MIN. VERPASST` : `${Math.round(sek)} SEK. VERPASST`;
+    if (r.stelle == null) { osd(`▶ LIVE · ${verpasst}`); playCurrent(); }
+    else if (r.stelle - p.pos > 2) { player.seekTo(r.stelle, true); osd(`▶ LIVE · ${verpasst}`); }
+  } catch (e) { console.warn("Pause nachholen", e); }   // ohne Antwort: einfach weiter an der alten Stelle
+}
+// PROGRAMM: alles Geplante aller Sender verwerfen und neu zusammenstellen (Diode leuchtet, solange es dauert)
+const PNEU = { laeuft: false };
+async function programmNeu() {
+  if (PNEU.laeuft) return;
+  PNEU.laeuft = true; pultLeds();
+  toast("Programm wird neu zusammengestellt …");
+  try {
+    const r = await api("/api/programm/neu", {});
+    program = r; renderProgram();
+    if (powered && playerReady) playCurrent();
+    toast("Neues Programm: andere Sendungen, Filme und Serien – die laufende Sendung läuft zu Ende");
+  } catch (e) { toast(e.message); }
+  finally { PNEU.laeuft = false; pultLeds(); }
+}
+// Leuchtdioden am Gerät spiegeln den Zustand der Knöpfe
+function pultLeds() {
+  const an = { power: powered, up: $("btn-up").classList.contains("on"), down: $("btn-down").classList.contains("on"),
+    merken: $("btn-star").classList.contains("on"), antenne: ANT.an, roehre: document.body.classList.contains("roehre"),
+    video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
+  document.querySelectorAll("#tv-pult [data-led]").forEach((l) => l.classList.toggle("an", !!an[l.dataset.led]));
+  // Fernbedienung (Handy) zeigt dieselben Leuchtdioden: Änderungen sofort melden
+  const leds = Object.keys(an).filter((k) => an[k]).sort().join(",");
+  const sig = leds + "|" + document.body.classList.contains("tv-modus");
+  if (sig !== FB.sig) { FB.sig = sig; FB.leds = leds; api("/api/fernbedienung/zustand", fbZustand()).catch(() => {}); }
+}
+setInterval(pultLeds, 400);
+// KI-Hauptschalter: aus = Regie, Bewertung und Ansagen laufen nur über Regeln und Vorlagen
+// LED leuchtet nur, wenn die KI eingeschaltet UND ein Modell (LM Studio/Ollama) erreichbar ist
+const KI = { an: true, bereit: false };
+async function kiSchalten(an) {
+  KI.an = an; pultLeds();
+  try {
+    await api("/api/config", { ki: an });
+    if (!an) { toast("KI aus – alles läuft über feste Regeln"); refreshStatus(); return; }
+    toast("KI: suche Modell (LM Studio / Ollama) …");
+    const llm = (await api("/api/status")).llm || {};
+    KI.bereit = !!llm.available; pultLeds();
+    toast(KI.bereit && llm.mini ? `KI zugeschaltet – Mini-KI ${llm.model} auf der ${llm.cpu ? "CPU (langsamer)" : "Grafikkarte"} hilft bei Regie-Wünschen`
+      : KI.bereit ? `KI zugeschaltet – ${llm.model} hilft bei Regie-Wünschen` + ($("llm-bg").checked ? ", Analyse und Ansagen" : "")
+      : `KI ist an, aber kein Modell erreichbar: ${llm.error || "weder LM Studio noch Ollama"}. Bis dahin Regeln und Wortabgleich.`);
+    refreshStatus();
+  } catch (e) { KI.an = !an; pultLeds(); toast(e.message); }
+}
+// ------------------------------------------------------------------ Ausschalt-Timer
+// Regler rechts am Gerät: Stufe 0 = aus, Stufe 1–12 = 15 min … 3 Std. Läuft die Zeit ab, geht der Fernseher von selbst aus.
+const TIMER = { ende: null };
+function timerText(ms) {
+  const min = Math.ceil(ms / 60000);
+  return min >= 60 ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h` : `${min} min`;
+}
+function timerZeigen() {
+  const a = $("timer-anzeige");
+  if (!TIMER.ende) { a.textContent = "AUS"; a.classList.add("aus"); return; }
+  a.textContent = timerText(TIMER.ende - Date.now()); a.classList.remove("aus");
+}
+$("timer-regler").addEventListener("input", (e) => {
+  const stufe = +e.target.value;
+  TIMER.ende = stufe ? Date.now() + stufe * 15 * 60000 : null;
+  timerZeigen();
+});
+$("timer-regler").addEventListener("change", (e) => {
+  toast(+e.target.value ? `Ausschalt-Timer: Der Fernseher geht in ${timerText(TIMER.ende - Date.now())} von selbst aus.`
+                        : "Ausschalt-Timer aus.");
+});
+setInterval(() => {
+  if (!TIMER.ende) return;
+  if (Date.now() >= TIMER.ende) {
+    TIMER.ende = null; $("timer-regler").value = 0; timerZeigen();
+    if (powered) ausschalten("ausschalttimer");
+    return;
+  }
+  timerZeigen();
+  // Der Regler wandert mit der Restzeit nach links (auf die nächste Viertelstunde aufgerundet)
+  if (document.activeElement !== $("timer-regler"))
+    $("timer-regler").value = Math.ceil((TIMER.ende - Date.now()) / (15 * 60000));
+}, 1000);
+
+// Fernseher ausschalten (Ausschalt-Timer): Sendung als abgebrochen melden, Player abbauen, zurück zum Einschalt-Bild
+function ausschalten(grund) {
+  const c = program.current;
+  if (c && pos() != null) logEvent("abort", { position: pos(), duration: dur(), payload: { reason: grund } });
+  powered = false; playerReady = false; loadedId = null;
+  clearInterval(heartbeat); clearInterval(waitTimer); clearTimeout(liveTimer);
+  if (RAUSCH.an) {                       // noch beim Einschalten: Rauschen sofort weg
+    RAUSCH.an = false; cancelAnimationFrame(RAUSCH.raf); rauschenTonAus(0.1);
+    RAUSCH.blende?.cancel(); $("einschalt-rauschen").classList.remove("an");
+  }
+  try { player?.destroy(); } catch (e) {}
+  player = null;
+  if (!$("player")) {                    // destroy() nimmt das Platzhalter-Element mit
+    const d = document.createElement("div"); d.id = "player";
+    document.querySelector(".screen").prepend(d);
+  }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (VT.seite) videothek(false);
+  $("power").style.display = "";
+  $("btn-power").disabled = false;
+  const uhrzeit = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  $("power-note").textContent = `Der Ausschalt-Timer hat den Fernseher um ${uhrzeit} Uhr ausgeschaltet.`;
+  pultLeds();
+}
+
+// ------------------------------------------------------------------ Videothek
+// Das Gerät rutscht nach rechts aus dem Bild, links hängt das VHS-Regal (static/regal.jpg, 1408 × 768) daran.
+// Gibt es mehr Filme als in ein Regal passen, folgen weitere Regale nach links. Ein Klick auf ein Cover spielt den Film.
+// Fächer je Brett: [oben, unten, links, rechts, Anzahl] in Bildpunkten des Regalbilds
+const REGAL_BRETTER = [[97, 213, 140, 1213, 16], [253, 370, 140, 1212, 16], [409, 527, 143, 1210, 16], [563, 682, 142, 1265, 17]];
+const REGAL_PLAETZE = REGAL_BRETTER.reduce((n, b) => n + b[4], 0);
+// Genre-Farben: kleines Kästchen oben links auf jedem Cover (und Fuß der Kassetten ohne Cover) – klar unterscheidbar
+const GENRE_FARBE = { Action: "#ff7a00", Thriller: "#3f51b5", Krimi: "#00897b", Horror: "#d50000", Komödie: "#ffd600",
+  Drama: "#8d6e63", Liebe: "#ec407a", Krieg: "#6b8e23", Western: "#5a3214", "Science-Fiction": "#00b0ff",
+  Abenteuer: "#43a047", Familie: "#b2ff59", Fantasy: "#8e24aa", Animation: "#ffffff", Heimatfilm: "#ffab91", Musik: "#b388ff", Serie: "#29b6f6" };
+const VT = { seite: 0, filme: [], alle: [], wuensche: [], nurGenre: null, suche: "", vorspann: false, wartet: null, sortierung: "genre", absteigend: false };
+try { VT.vorspann = !!localStorage.getItem("video-vorspann"); } catch (e) {}
+try {
+  const gemerkt = JSON.parse(localStorage.getItem("videothek-sortierung") || "null");
+  if (gemerkt && ["genre", "titel", "jahr", "regie", "bewertung"].includes(gemerkt.nach)) { VT.sortierung = gemerkt.nach; VT.absteigend = !!gemerkt.ab; }
+} catch (e) {}
+// Regal sortieren: nach Genre (dann Titel), Titel oder Erscheinungsjahr – nochmal klicken kehrt die Reihenfolge um
+const _titelVergleich = new Intl.Collator("de", { sensitivity: "base", numeric: true });
+function regalSortieren() {
+  // Umkehren dreht nur das gewählte Merkmal; innerhalb bleibt es alphabetisch, Fehlendes (ohne Genre/Jahr) steht immer hinten
+  const r = VT.absteigend ? -1 : 1;
+  const t = (a, b) => _titelVergleich.compare(a.titel || "", b.titel || "");
+  const hinten = (x, y) => (!x !== !y ? (x ? -1 : 1) : 0);
+  const vergleich = {
+    genre: (a, b) => hinten(a.genre, b.genre) || r * _titelVergleich.compare(a.genre || "", b.genre || "") || t(a, b),
+    titel: (a, b) => r * t(a, b),
+    jahr: (a, b) => hinten(a.jahr, b.jahr) || r * ((a.jahr || 0) - (b.jahr || 0)) || t(a, b),
+    // beste zuerst; wenige Stimmen ziehen die Note zur Mitte (sonst stünde ein Film mit 3 Stimmen à 10 ganz oben)
+    bewertung: (a, b) => hinten(wertung(a) != null, wertung(b) != null) || r * (wertung(b) - wertung(a)) || t(a, b),
+    regie: (a, b) => hinten(a.regie, b.regie) || r * _titelVergleich.compare(regieSchluessel(a), regieSchluessel(b)) ||
+      (a.jahr || 0) - (b.jahr || 0) || t(a, b),
+  }[VT.sortierung];
+  VT.alle.sort(vergleich);
+  const woerter = suchNorm(VT.suche).split(" ").filter(Boolean);
+  VT.filme = VT.alle.filter((f) => (!VT.nurGenre || f.genre === VT.nurGenre) &&
+    (!woerter.length || woerter.every((w) => suchText(f).includes(w))));
+}
+// Suche: Titel, Regie, Darsteller und Rollen – ohne Groß/klein und Akzente („funes“ findet Louis de Funès)
+function suchNorm(t) {
+  return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function suchText(f) {
+  if (f._such == null) f._such = " " + suchNorm([f.titel, f.regie, f.darsteller, f.rollen].filter(Boolean).join(" ")) + " ";
+  return f._such;
+}
+// Bewertung zum Sortieren: IMDb (sonst TMDB), gewichtet nach Stimmen
+function wertung(f) {
+  if (f._wert !== undefined) return f._wert;
+  const gewichtet = (note, n, m, mitte) => (n * note + m * mitte) / (n + m);
+  f._wert = f.imdb != null && f.imdb_stimmen ? gewichtet(f.imdb, f.imdb_stimmen, 2500, 6.4)
+    : f.tmdb != null && f.tmdb_stimmen ? gewichtet(f.tmdb, f.tmdb_stimmen, 300, 6.2) : null;
+  return f._wert;
+}
+const zahlDe = (x) => String(x).replace(".", ",");
+const stimmenDe = (n) => Number(n || 0).toLocaleString("de-DE");
+// klein unten mittig auf dem Cover: TMDB-Note/IMDb-Note (fehlende als –)
+function imdbMarke(f) {
+  const tm = f.tmdb != null && f.tmdb_stimmen ? zahlDe(f.tmdb.toFixed(1)) : null;
+  const im = f.imdb != null ? zahlDe(f.imdb.toFixed(1)) : null;
+  return tm || im ? `<span class="imdb" aria-hidden="true">${tm || "–"}/${im || "–"}</span>` : "";
+}
+// Regie nach Nachnamen ordnen: „Alfred Hitchcock“ → „Hitchcock Alfred“
+function regieSchluessel(f) {
+  const erste = (f.regie || "").split(",")[0].trim().split(/\s+/);
+  return erste.length > 1 ? erste[erste.length - 1] + " " + erste.slice(0, -1).join(" ") : erste[0] || "";
+}
+let _suchTimer = null, _wunschTimer = null;
+// Kein Treffer im Regal: nach kurzer Tipp-Pause (oder Enter) als Wunsch merken – der nächste Suchlauf sucht auf YouTube
+function wunschStand(text) {
+  const n = suchNorm(text);
+  return VT.wuensche.find((w) => suchNorm(w.anzeige) === n);
+}
+async function wunschMerken(text) {
+  clearTimeout(_wunschTimer);
+  const t = text.trim();
+  if (suchNorm(t).length < 3 || VT.filme.length || t !== VT.suche.trim()) return;
+  try {
+    const r = await api("/api/videothek/wunsch", { text: t });
+    VT.wuensche = r.wuensche || VT.wuensche;
+    if (r.gemerkt && r.neu) toast(`Gemerkt: „${t}“ – wird beim nächsten Suchlauf auf YouTube gesucht (nur ganze Filme auf Deutsch).`);
+    if (VT.suche.trim() === t && !VT.filme.length) {
+      const el = document.querySelector(".regal-leer");
+      if (el) el.innerHTML = leerText();
+    }
+  } catch (e) {}
+}
+function leerText() {
+  const q = VT.suche.trim();
+  if (!q) return VT.nurGenre ? `Kein Film im Genre ${esc(VT.nurGenre)}.` : "Das Regal wird gerade eingeräumt.<br>Neue Filme kommen nach und nach dazu.";
+  const w = wunschStand(q);
+  const zusatz = !w ? "" : w.erledigt ? `<br><small>${esc(w.ergebnis || "")}</small>`
+    : `<br><small>Gemerkt – wird auf YouTube gesucht (nur ganze Filme auf Deutsch)${w.versuche ? `, ${w.versuche}. Versuch lief` : ""}.</small>`;
+  return `Kein Film zu „${esc(q)}“` + (VT.nurGenre ? ` im Genre ${esc(VT.nurGenre)}` : "") + "." + zusatz;
+}
+function sucheSetzen(text, sofort) {
+  VT.suche = text;
+  clearTimeout(_suchTimer);
+  clearTimeout(_wunschTimer);
+  _suchTimer = setTimeout(() => {
+    const feld = $("vt-suche"), fokus = document.activeElement === feld, pos = feld?.selectionStart ?? text.length;
+    regalSortieren();
+    regaleBauen();
+    regalSeite(1);
+    if (fokus) { const neu = $("vt-suche"); neu.focus(); neu.setSelectionRange(pos, pos); }
+    if (!VT.filme.length && !VT.nurGenre && VT.suche.trim()) _wunschTimer = setTimeout(() => wunschMerken(text), 2000);
+  }, sofort ? 0 : 250);
+}
+function suchFeld() {
+  const treffer = VT.suche.trim() ? `<span class="treffer">${VT.filme.length} TREFFER</span>` : "";
+  return `<div class="regal-suche"><label for="vt-suche">SUCHEN:</label>` +
+    `<input id="vt-suche" type="search" value="${esc(VT.suche)}" placeholder="Titel, Regie, Schauspieler …" autocomplete="off" spellcheck="false" ` +
+    `title="z. B. Hitchcock, Spielberg, Heinz Rühmann, Louis de Funès, Schimanski">` +
+    (VT.suche ? `<button class="weg" data-suche-weg aria-label="Suche löschen" title="Suche löschen">✕</button>` : "") + treffer + `</div>`;
+}
+// Legende anklicken: nur noch Regale mit diesem Genre; nochmal anklicken oder ALLE zeigt wieder alles
+function genreFiltern(g) {
+  VT.nurGenre = g && g !== VT.nurGenre ? g : null;
+  regalSortieren();
+  regaleBauen();
+  regalSeite(1);
+  toast(VT.nurGenre ? `Videothek: nur ${VT.nurGenre} (${VT.filme.length})` : "Videothek: alle Genres");
+}
+$("regale").addEventListener("input", (e) => { if (e.target.id === "vt-suche") sucheSetzen(e.target.value); });
+$("regale").addEventListener("keydown", (e) => {
+  if (e.target.id !== "vt-suche") return;
+  e.stopPropagation();
+  if (e.key === "Escape") { if (e.target.value) sucheSetzen("", true); else e.target.blur(); }
+  if (e.key === "Enter") { if (!VT.filme.length && !VT.nurGenre) wunschMerken(e.target.value); e.target.blur(); }
+});
+function sortierungWaehlen(nach) {
+  VT.absteigend = nach === VT.sortierung ? !VT.absteigend : false;
+  VT.sortierung = nach;
+  try { localStorage.setItem("videothek-sortierung", JSON.stringify({ nach, ab: VT.absteigend })); } catch (e) {}
+  regalSortieren();
+  regaleBauen();
+  regalSeite(1);
+  const namen = { genre: "Genre", titel: "Titel", jahr: "Erscheinungsjahr", regie: "Regie", bewertung: "Bewertung (beste zuerst)" };
+  toast(`Videothek sortiert nach ${namen[nach]}` + (VT.absteigend ? " (umgekehrt)" : ""));
+}
+function videoVorspann(an) {
+  VT.vorspann = an;
+  try { localStorage.setItem("video-vorspann", an ? "1" : ""); } catch (e) {}
+  if (an && player?.getPlayerState?.() === 1) vhsStart(); else if (!an) vhsAus();
+  toast(an ? "Video: Vor dem Film laufen VHS-Vorspann und zwei Trailer." : "Video: Film startet direkt.");
+}
+function regalSeite(n) {
+  const max = Math.max(1, Math.ceil(VT.filme.length / REGAL_PLAETZE));
+  VT.seite = Math.max(0, Math.min(max, n));
+  if (VT.seite) KS.seite = 0;
+  $("tv-band").style.setProperty("--seite", VT.seite);
+}
+async function videothek(an) {
+  if (!an) { if (VT.seite) regalSeite(0); return; }
+  if (!document.body.classList.contains("tv-modus")) return;
+  if (KS.seite) { clearTimeout(KS.zurueck); menueZu(); KS.seite = 0; }
+  try { const v = await api("/api/videothek"); VT.alle = v.filme || []; VT.wuensche = v.wuensche || []; } catch (e) { VT.alle = []; }
+  if (VT.nurGenre && !VT.alle.some((f) => f.genre === VT.nurGenre)) VT.nurGenre = null;
+  regalSortieren();
+  regaleBauen();
+  regalSeite(1);
+}
+function regaleBauen() {
+  const n = Math.max(1, Math.ceil(VT.filme.length / REGAL_PLAETZE));
+  $("regale").style.setProperty("--regale", n);
+  let html = "";
+  for (let r = 0; r < n; r++) {
+    const teil = VT.filme.slice(r * REGAL_PLAETZE, (r + 1) * REGAL_PLAETZE);
+    let i = 0, faecher = "";
+    for (const [y0, y1, x0, x1, anz] of REGAL_BRETTER) {
+      const schritt = (x1 - x0) / anz;
+      for (let k = 0; k < anz; k++, i++) {
+        const f = teil[i];
+        if (!f) continue;
+        const lage = `left:${(x0 + k * schritt) / 14.08}%;top:${y0 / 7.68}%;width:${(schritt - 4) / 14.08}%;height:${(y1 - y0) / 7.68}%`;
+        const name = esc(f.titel) + (f.jahr ? ` (${f.jahr})` : "") + (f.genre ? ` · ${esc(f.genre)}` : "") +
+          (f.folgen ? ` · ${f.folgen} Folgen (${f.folgen_nr[0]}–${f.folgen_nr[f.folgen_nr.length - 1]}), laufen nacheinander` : "") +
+          (f.regie ? ` · Regie: ${esc(f.regie)}` : "") + (f.darsteller ? ` · mit ${esc(f.darsteller.split(", ").slice(0, 3).join(", "))}` : "") +
+          (f.imdb != null ? ` · IMDb ${zahlDe(f.imdb.toFixed(1))}/10 (${stimmenDe(f.imdb_stimmen)} Stimmen)` : "") +
+          (f.tmdb != null && f.tmdb_stimmen ? ` · TMDB ${zahlDe(f.tmdb.toFixed(1))}/10 (${stimmenDe(f.tmdb_stimmen)} Stimmen)` : "");
+        const farbe = GENRE_FARBE[f.genre];
+        const kaestchen = farbe ? `<span class="genre" style="--gf:${farbe}"></span>` : "";
+        faecher += f.cover
+          ? `<button class="vhs" data-film="${esc(f.id)}" aria-label="${name}" title="${name}" style="${lage}">${kaestchen}<img src="${esc(f.cover)}" alt="" loading="lazy">${imdbMarke(f)}</button>`
+          : `<button class="vhs ohne" data-film="${esc(f.id)}" aria-label="${name}" title="${name}" style="${lage};--g:${farbe || "#b3261e"}">` +
+            `${kaestchen}<span class="kopf"></span>${f.bild ? `<img src="${esc(f.bild)}" alt="" loading="lazy">` : ""}<span class="name">${esc(f.titel)}</span><span class="fuss"></span>${imdbMarke(f)}</button>`;
+      }
+    }
+    const leer = !VT.filme.length ? `<div class="regal-leer">${leerText()}</div>` : "";
+    html += `<div class="regal"><img src="/static/regal.jpg" alt="" draggable="false">` +
+      (r === 0 ? `<div class="regal-schild">VIDEOTHEK</div>` + suchFeld() + sortierLeiste() + genreLegende() : "") + faecher + leer +
+      (r < n - 1 ? `<button class="regal-pfeil links" data-regal="${r + 2}" aria-label="Weitere Filme">◀</button>` : "") +
+      `<button class="regal-pfeil rechts" data-regal="${r}" aria-label="${r ? "Zurück" : "Zum Fernseher"}">${r ? "▶" : "📺"}</button>` +
+      (r ? `<button class="regal-pfeil rechts fernseh" data-regal="0" aria-label="Zum Fernseher" title="Zum Fernseher">📺</button>` : "") + `</div>`;
+  }
+  $("regale").innerHTML = html;
+}
+function genreLegende() {
+  const da = new Set(VT.alle.map((f) => f.genre).filter((g) => GENRE_FARBE[g]));
+  if (!VT.alle.length) return "";
+  // Bestand: wie viele Filme im Regal stehen und wie viele davon ein echtes Cover (Kinoplakat) haben
+  const mitCover = VT.alle.filter((f) => f.cover).length;
+  const deutsch = VT.alle.filter((f) => f.cover && f.cover_de).length;
+  const kassettenN = VT.alle.filter((f) => f.folgen).length;
+  const bestand = `<span class="bestand">${VT.alle.length - kassettenN} FILME` +
+    (kassettenN ? ` · ${kassettenN} SERIEN-KASSETTEN` : "") + ` · ${mitCover} MIT ECHTEM COVER (${deutsch} DEUTSCH) · NOTEN AUF DEM COVER: TMDB/IMDB` +
+    (VT.nurGenre && !VT.suche.trim() ? ` · ${VT.filme.length} ${esc(VT.nurGenre.toUpperCase())}` : "") + `</span>`;
+  const knopf = (g) => `<button class="${VT.nurGenre === g ? "an" : ""}" data-genre="${esc(g)}" aria-pressed="${VT.nurGenre === g}" ` +
+    `title="${VT.nurGenre === g ? "Wieder alle Genres zeigen" : `Nur ${esc(g)} zeigen`}"><i style="--gf:${GENRE_FARBE[g]}"></i>${esc(g.toUpperCase())}</button>`;
+  return `<div class="genre-legende" role="group" aria-label="Nach Genre filtern">` +
+    (VT.nurGenre ? `<button class="alle" data-genre="" title="Wieder alle Genres zeigen">ALLE</button>` : "") +
+    Object.keys(GENRE_FARBE).filter((g) => da.has(g)).map(knopf).join("") + bestand + `</div>`;
+}
+function sortierLeiste() {
+  const knopf = (nach, text) => {
+    const an = VT.sortierung === nach;
+    const pfeil = an ? (VT.absteigend ? " ▼" : " ▲") : "";
+    return `<button class="${an ? "an" : ""}" data-sortieren="${nach}" aria-pressed="${an}" ` +
+      `title="Nach ${text} sortieren${an ? " – nochmal klicken kehrt um" : ""}">${text.toUpperCase()}${pfeil}</button>`;
+  };
+  return `<div class="regal-sortierung" role="group" aria-label="Videothek sortieren">SORTIEREN:` +
+    knopf("genre", "Genre") + knopf("titel", "Titel") + knopf("jahr", "Jahr") + knopf("regie", "Regie") +
+    knopf("bewertung", "Bewertung") + `</div>`;
+}
+$("regale").addEventListener("click", async (e) => {
+  const sort = e.target.closest("[data-sortieren]");
+  if (sort) return sortierungWaehlen(sort.dataset.sortieren);
+  const gen = e.target.closest("[data-genre]");
+  if (gen) return genreFiltern(gen.dataset.genre);
+  if (e.target.closest("[data-suche-weg]")) return sucheSetzen("", true);
+  const pfeil = e.target.closest("[data-regal]");
+  if (pfeil) return regalSeite(+pfeil.dataset.regal);
+  const vhs = e.target.closest("[data-film]");
+  if (!vhs) return;
+  const id = vhs.dataset.film;
+  regalSeite(0);                                         // Gerät rutscht zurück ins Bild
+  if (!powered) { VT.wartet = id; $("btn-power").click(); return; }
+  if (program.current) logEvent("videothek", { position: pos(), duration: dur(), payload: { film: id } });
+  try {
+    program = await api("/api/videothek/abspielen", { id, vorspann: VT.vorspann });
+    renderProgram();
+    if (playerReady) playCurrent();
+  } catch (err) { toast(err.message); }
+});
+$("btn-info").onclick = () => info();
+$("btn-vollbild").onclick = vollbild;
+$("prog").addEventListener("click", async (e) => {
+  const id = e.target.dataset?.skipplan;
+  if (!id) return;
+  try {
+    program = await api("/api/program/skip_planned", { id: +id, session_id: sessionId });
+    renderProgram();
+    toast("Aus der Vorschau gestrichen.");
+  } catch (err) { toast(err.message); }
+});
+
+// Sendeverwaltung: Zeitversatz (Kopfzeile) und Rückkehr-Ansage (solange Fortsetzung/Nachholungen laufen)
+let rueckkehrGezeigt = null;
+function renderZeit(sv) {
+  if (!sv) return;
+  const versetzt = sv.versatz_s >= 60;
+  const text = { sendet: sv.anzeige, wiedergabepause: "Pause · " + sv.anzeige, sendepause: "Sendepause",
+                 rueckkehr: "Rückkehr …", bereit: "bereit" }[sv.zustand] || "";
+  $("c-zeit").textContent = text === "live" ? "● live" : text;
+  $("c-zeit").classList.toggle("versetzt", versetzt);
+  const r = sv.rueckkehr;
+  $("rueckkehr").textContent = r ? `↩ Willkommen zurück – ${r.text}.` : "";
+  if (r && rueckkehrGezeigt !== r.zeit) { rueckkehrGezeigt = r.zeit; toast(`↩ ${r.text}.`); }
+}
+
+$("directives").addEventListener("click", async (e) => {
+  const id = e.target.dataset?.undir;
+  if (id) { program = await api("/api/directive/remove", { id: +id }); renderProgram(); }
+});
+
+async function refreshProgram() {
+  try {
+    const p = await api("/api/program");
+    const before = program.current?.id;
+    program = p;
+    renderProgram();
+    if (powered && playerReady && program.current && program.current.id !== before) playCurrent();
+  } catch (e) {}
+}
+
+// ------------------------------------------------------------------ Ereignisse
+async function logEvent(type, extra = {}) {
+  const body = { session_id: sessionId, type, video_id: program.current?.video_id ?? null, ...extra };
+  try { await api("/api/events", body); } catch (e) {}
+}
+const pos = () => (player?.getCurrentTime ? player.getCurrentTime() : null);
+const dur = () => (player?.getDuration ? player.getDuration() : null);
+
+// ------------------------------------------------------------------ Player
+let player = null, playerReady = false, powered = false, heartbeat = null, loadedId = null, waitTimer = null;
+
+function loadIframeApi() {
+  return new Promise((resolve) => {
+    if (window.YT?.Player) return resolve();
+    window.onYouTubeIframeAPIReady = resolve;
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(s);
+  });
+}
+
+// Einschalt-Rauschen: voller Schnee mit Rauschton, solange das Programm zusammengestellt wird und das erste
+// Video lädt. Läuft die Sendung, verschwinden Bild- und Tonrauschen allmählich (Ton im Browser erzeugt).
+const RAUSCH = { an: false, raf: null, ctx: null, gain: null, quelle: null, letztes: 0, blende: null };
+function rauschenStart() {
+  const cv = $("einschalt-rauschen");
+  RAUSCH.an = true;
+  RAUSCH.blende?.cancel();
+  cv.classList.add("an");
+  cancelAnimationFrame(RAUSCH.raf);
+  RAUSCH.raf = requestAnimationFrame(rauschenBild);
+  try {
+    const ctx = RAUSCH.ctx || (RAUSCH.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    ctx.resume?.();
+    const n = ctx.sampleRate * 2, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const q = ctx.createBufferSource(); q.buffer = buf; q.loop = true;
+    const hoch = ctx.createBiquadFilter(); hoch.type = "highpass"; hoch.frequency.value = 400;      // kein Brummen
+    const tief = ctx.createBiquadFilter(); tief.type = "lowpass"; tief.frequency.value = 7000;      // kein Zischen
+    const g = ctx.createGain(); g.gain.value = 0;
+    g.gain.linearRampToValueAtTime(0.07, ctx.currentTime + 0.25);
+    q.connect(hoch).connect(tief).connect(g).connect(ctx.destination);
+    q.start();
+    rauschenTonAus(0);
+    RAUSCH.quelle = q; RAUSCH.gain = g;
+  } catch (e) {}
+}
+function rauschenTonAus(dauer) {
+  const q = RAUSCH.quelle, g = RAUSCH.gain, ctx = RAUSCH.ctx;
+  RAUSCH.quelle = RAUSCH.gain = null;
+  if (!q || !ctx) return;
+  try {
+    g.gain.cancelScheduledValues(ctx.currentTime);
+    g.gain.setValueAtTime(g.gain.value, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0, ctx.currentTime + dauer);
+    q.stop(ctx.currentTime + dauer + 0.05);
+  } catch (e) {}
+}
+function rauschenEnde() {
+  if (!RAUSCH.an) return;
+  RAUSCH.an = false;
+  const cv = $("einschalt-rauschen");
+  RAUSCH.blende = cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2500, easing: "ease-in", fill: "forwards" });
+  rauschenTonAus(2.5);
+  const blende = RAUSCH.blende;
+  const aufraeumen = () => {
+    if (RAUSCH.an || RAUSCH.blende !== blende) return;
+    cancelAnimationFrame(RAUSCH.raf); cv.classList.remove("an"); blende.cancel(); RAUSCH.blende = null;
+  };
+  blende.onfinish = aufraeumen;
+  setTimeout(aufraeumen, 2700);              // falls der Tab im Hintergrund liegt und die Animation steht
+}
+function rauschenBild(t) {
+  RAUSCH.raf = requestAnimationFrame(rauschenBild);
+  if (document.hidden || t - RAUSCH.letztes < 40) return;           // ~25 Bilder pro Sekunde reichen
+  RAUSCH.letztes = t;
+  const cv = $("einschalt-rauschen"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  const img = g.createImageData(W, H), d = img.data;
+  const band = Math.random() < 0.3 ? Math.floor(Math.random() * H) : -99;   // ab und zu ein hellerer Streifen
+  for (let y = 0; y < H; y++) {
+    const hell = Math.abs(y - band) < 4 ? 50 : 0;
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, v = Math.min(255, Math.random() * 235 + hell);
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+$("btn-power").onclick = async () => {
+  powered = true;
+  $("btn-power").disabled = true;
+  rauschenStart();
+  $("power").style.display = "none";
+  $("power-note").textContent = "Programm wird zusammengestellt …";
+  logEvent("power_on");
+  const [p] = await Promise.all([api("/api/program/start", {}).catch((e) => { toast(e.message); return program; }), loadIframeApi()]);
+  program = p;
+  if (GS.wartet) {                    // gespeichertes Video gewählt, bevor eingeschaltet war
+    const b = GS.wartet; GS.wartet = null;
+    program = await api("/api/gespeichert/abspielen", b).catch((e) => { toast(e.message); return program; });
+  }
+  if (VT.wartet) {                    // Film im Regal gewählt, bevor eingeschaltet war
+    const id = VT.wartet; VT.wartet = null;
+    program = await api("/api/videothek/abspielen", { id, vorspann: VT.vorspann }).catch((e) => { toast(e.message); return program; });
+  }
+  renderProgram();
+  $("power").style.display = "none";
+  player = new YT.Player("player", {
+    width: "100%", height: "100%",
+    // fs: 0 – eigener Vollbild-Knopf, damit Bauchbinde und Eilmeldung auch im Vollbild sichtbar bleiben
+    playerVars: { autoplay: 1, rel: 0, playsinline: 1, fs: 0, origin: location.origin },
+    events: { onReady, onStateChange, onError },
+  });
+};
+
+// Lebenszeichen alle 5 s, solange eingeschaltet – auch während einer Pause (Herzschlag-Wache des Servers)
+function lebenszeichen() {
+  if (!powered) return;
+  fetch("/api/lebenszeichen", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sichtbar: document.visibilityState === "visible" }) }).catch(() => {});
+}
+setInterval(lebenszeichen, 5000);
+document.addEventListener("visibilitychange", lebenszeichen);
+
+function onReady() {
+  playerReady = true;
+  logEvent("ready");
+  playCurrent();
+}
+
+let liveTimer = null;
+function playCurrent() {
+  const c = program.current;
+  clearInterval(waitTimer);
+  if (!c) {
+    // Archiv noch leer: warten, bis die Beschaffung genug gefunden hat
+    waitTimer = setInterval(async () => {
+      try { program = await api("/api/program/start", {}); renderProgram(); if (program.current) playCurrent(); } catch (e) {}
+    }, 15000);
+    return;
+  }
+  if (loadedId === c.id) return;
+  loadedId = c.id;
+  LIN.pause = null;
+  clearTimeout(liveTimer);
+  // Livestream (nur bei Eilmeldungen): höchstens live_max_s auf Sendung, dann geht das Programm weiter
+  if (c.live_max_s) liveTimer = setTimeout(() => { if (loadedId === c.id) advance("gesendet"); }, c.live_max_s * 1000);
+  logEvent("load", { payload: { title: c.title, schedule_id: c.id, kind: c.kind } });
+  player.loadVideoById({ videoId: c.video_id, startSeconds: c.start_s || 0 });
+}
+
+let weiter = false;
+async function advance(outcome, extra = {}) {
+  if (weiter) return;                    // ein Weiterschalten nach dem anderen
+  weiter = true;
+  $("btn-skip").disabled = true;
+  const t = setTimeout(() => toast("Nächste Sendung wird vorbereitet …"), 600);
+  try {
+    program = await api("/api/program/advance", { outcome, position: pos(), ...extra });
+  } catch (e) { toast(e.message); }
+  finally { clearTimeout(t); weiter = false; $("btn-skip").disabled = false; }
+  renderProgram();
+  playCurrent();
+}
+
+const STATE = { 1: "playing", 2: "paused", 0: "ended" };
+function onStateChange(ev) {
+  const type = STATE[ev.data];
+  clearInterval(heartbeat);
+  if (ev.data === 1) {
+    rauschenEnde();
+    heartbeat = setInterval(() => { logEvent("heartbeat", { position: pos(), duration: dur() }); bauchbindeTakt(); }, 5000);
+    bauchbindeTakt();
+    vhsStart();
+  }
+  if (!type) return;
+  if (type === "paused" && !dur()) return; // Übergangszustand beim Laden
+  // LINEAR an: das Programm läuft während der Pause weiter – beim Fortsetzen geht es dort weiter, wo es jetzt wäre
+  if (type === "paused" && LIN.an && program.current) LIN.pause = { ab: Date.now(), pos: pos(), id: program.current.id };
+  else if (type === "playing" && LIN.pause) {
+    const p = LIN.pause;
+    LIN.pause = null;
+    if (LIN.an && powered && p.id === program.current?.id) pauseNachholen(p);
+  } else if (type === "ended") LIN.pause = null;
+  logEvent(type, { position: pos(), duration: dur() });
+  if (type === "ended") advance("gesendet");
+}
+
+const YT_ERRORS = { 2: "ungültige Video-ID", 5: "Player-Fehler", 100: "Video nicht gefunden", 101: "nicht einbettbar", 150: "nicht einbettbar", 153: "fehlender Referrer" };
+function onError(ev) {
+  logEvent("error", { payload: { code: ev.data, text: YT_ERRORS[ev.data] || "unbekannt" } });
+  toast(`Sendung fällt aus (${YT_ERRORS[ev.data] || "Fehler " + ev.data}) – es geht weiter.`);
+  setTimeout(() => advance("ausgefallen", { error_code: ev.data }), 1200);
+}
+
+// ------------------------------------------------------------------ Fernbedienung
+$("btn-skip").onclick = () => {
+  if (!program.current || weiter) return;
+  logEvent("skip", { position: pos(), duration: dur() });
+  advance("uebersprungen");
+};
+// 👍/👎 sichtbar machen: 👍 bleibt für diese Sendung markiert, 👎 öffnet die Gründe (markiert, solange offen)
+const bewertet = {};
+$("btn-up").onclick = () => {
+  const c = program.current;
+  if (!c) return;
+  if (bewertet[c.id] === "up") return toast("👍 ist für diese Sendung schon vermerkt.");
+  bewertet[c.id] = "up";
+  $("btn-up").classList.add("on");
+  logEvent("feedback", { position: pos(), duration: dur(), payload: { value: "up" } });
+  toast("👍 Gemerkt: mehr davon.");
+};
+$("btn-down").onclick = () => {
+  if (!program.current) return;
+  const offen = $("why").classList.toggle("open");
+  $("btn-down").classList.toggle("on", offen);
+  if (offen) toast("👎 Was passt nicht? Wähle einen Grund – dann geht es mit der nächsten Sendung weiter.");
+};
+$("why").addEventListener("click", async (e) => {
+  const reason = e.target.dataset?.why;
+  if (reason === undefined) return;
+  $("why").classList.remove("open");
+  $("btn-down").classList.remove("on");
+  await logEvent("feedback", { position: pos(), duration: dur(), payload: { value: "down", reason: reason || null } });
+  if (reason === "kanal" && program.current) {
+    toast(`${program.current.channel_title} kommt vorerst nicht mehr ins Programm.`);
+  } else toast("Gemerkt – das Programm wird angepasst.");
+  logEvent("skip", { position: pos(), duration: dur() });
+  advance("uebersprungen");
+});
+$("btn-enough").onclick = async () => {
+  const c = program.current;
+  if (!c) return;
+  try {
+    const r = await api("/api/directive/enough", { video_id: c.video_id });
+    toast(r.label + " – bis Sendeschluss um 4 Uhr.");
+    logEvent("skip", { position: pos(), duration: dur(), payload: { directive: r.label } });
+    advance("uebersprungen");
+  } catch (e) { toast(e.message); }
+};
+$("btn-ban").onclick = async () => {
+  const c = program.current;
+  if (!c) return;
+  if (!confirm(`${c.channel_title} sperren? Der Kanal kommt nicht mehr ins Programm (im Bereich „Kanäle“ wieder aufhebbar).`)) return;
+  await logEvent("feedback", { position: pos(), duration: dur(), payload: { value: "down", reason: "kanal", ban: true } });
+  try { await api("/api/channels", { channel_id: c.channel_id, status: "ausgeschlossen", replan: false }); } catch (e) { toast(e.message); return; }
+  toast(`${c.channel_title} ist gesperrt.`);
+  logEvent("skip", { position: pos(), duration: dur(), payload: { directive: "kanal gesperrt" } });
+  advance("uebersprungen");
+};
+$("regie-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("regie").value.trim();
+  if (!text) return;
+  $("regie").disabled = true;
+  try {
+    const r = await api("/api/regie", { text });
+    program = r; renderProgram();
+    if (r.understood) { toast(`Regie: ${r.done.join(" · ")}` + (r.source && r.source !== "Regeln" ? ` (${r.source})` : "")); $("regie").value = ""; }
+    else toast(r.message);
+    refreshInterests();
+  } catch (err) { toast(err.message); }
+  $("regie").disabled = false; $("regie").focus();
+};
+$("btn-replan").onclick = async () => { program = await api("/api/program/replan", {}); renderProgram(); };
+
+window.addEventListener("pagehide", () => {
+  const c = program.current;
+  if (c && pos() != null) navigator.sendBeacon("/api/events", JSON.stringify({ session_id: sessionId, type: "abort",
+    video_id: c.video_id, position: pos(), duration: dur(), payload: { reason: "page_closed" } }));
+});
+
+// ------------------------------------------------------------------ Was ich über dich zu wissen glaube
+async function refreshSelbstbild() {
+  let b;
+  try { b = await api("/api/selbstbild"); } catch (e) { return; }
+  $("selbst-saetze").innerHTML = b.saetze.length ? b.saetze.map((x) => `<li>${esc(x)}</li>`).join("")
+    : '<li class="empty">Noch weiß ich nichts über dich.</li>';
+  const zahl = (x) => (x > 0 ? "+" : "") + x.toFixed(2).replace(".", ",");
+  const ints = b.interessen.filter((i) => i.aktiv).map((i) => {
+    const r = i.richtung === "mehr" ? '<span class="plus">▲ mehr als angegeben</span>'
+      : i.richtung === "weniger" ? '<span class="minus">▼ weniger als angegeben</span>' : "";
+    const bel = i.belege.map((x) => `<div class="bel"><span class="${x.wirkung > 0 ? "plus" : "minus"}">${x.wirkung > 0 ? "+" : "−"}</span>
+      „${esc(x.title)}“ – ${esc(x.deutung)}</div>`).join("")
+      + (i.belege_gesamt > i.belege.length ? `<div class="bel">… und ${i.belege_gesamt - i.belege.length} weitere</div>` : "")
+      + (i.verlauf ? `<div class="bel"><span class="plus">+</span> ${i.verlauf.videos} Titel aus deinem YouTube-Verlauf</div>` : "");
+    return `<div class="it"><b>${esc(i.label)}</b> <span class="sich">${esc(i.sicherheit)}</span> ${r}
+      <div class="s">Gewicht ${i.gewicht.toFixed(2).replace(".", ",")} = Grundgewicht ${i.grundgewicht.toFixed(2).replace(".", ",")}
+      × gelernt ${i.gelernt_faktor.toFixed(2).replace(".", ",")}${i.saettigung >= 0.5 ? " · gerade gesättigt" : ""}</div>${bel}</div>`;
+  }).join("");
+  const kan = (l, leer) => l.length ? l.map((k) => `<div class="it">${esc(k.name)} <span class="s">${zahl(k.score)}${k.status ? " · " + esc(k.status) : ""}</span></div>`).join("")
+    : `<div class="it s">${leer}</div>`;
+  const ma = b.machart.map((m) => `<div class="it">${esc(m.label)} <span class="s ${m.score > 0.1 ? "plus" : m.score < -0.1 ? "minus" : ""}">${
+    m.score > 0.1 ? "▲ kommt gut an" : m.score < -0.1 ? "▼ eher abgebrochen" : "· keine Tendenz"} · ${m.belege} Sehvorgänge</span></div>`).join("")
+    + (b.zu_lang >= 0.5 ? '<div class="it s">„zu lang“ kam öfter – ich plane eher kürzer</div>' : "");
+  const g = b.gewohnheiten;
+  const gw = `<div class="it">${g.einschalten}× eingeschaltet an ${g.tage} ${g.tage === 1 ? "Tag" : "Tagen"}${g.zeitraum ? `, meist zwischen ${esc(g.zeitraum)}` : ""}</div>
+    <div class="it">${g.videos} Videos angefangen, ${g.zu_ende} zu Ende gesehen · ${g.minuten} Min. insgesamt</div>
+    <div class="it s">Grundlage: ${b.grundlage.sehvorgaenge} Sehvorgänge im Sender, ${b.grundlage.verlauf_titel} Titel aus dem Verlauf</div>`;
+  $("selbst-spalten").innerHTML = `<div><h3>Interessen</h3>${ints}</div>
+    <div><h3>Kanäle, die du gern siehst</h3>${kan(b.gemocht, "noch keine")}
+      <h3>Kanäle, die du meidest</h3>${kan(b.gemieden, "noch keine")}
+      <h3>Machart</h3>${ma}<h3>Gewohnheiten</h3>${gw}</div>`;
+  $("selbst-erkl").textContent = b.erklaerung + " Stimmt etwas nicht, korrigiere es unten bei „Interessen“ oder „Kanäle“ – oder mit 👍/👎.";
+}
+$("btn-selbst").onclick = refreshSelbstbild;
+
+// ------------------------------------------------------------------ Interessen
+async function refreshInterests() {
+  const { interests, machart } = await api("/api/interests");
+  if (machart) {
+    const f = machart.formats.map((x) => `${x.label} ${x.score > 0.1 ? "▲" : x.score < -0.1 ? "▼" : "·"}`).join("  ");
+    $("machart").textContent = `Machart (gelernt): ${f}` + (machart.too_long >= 0.5 ? " · eher kürzere Beiträge" : "");
+  }
+  const maxW = Math.max(1, ...interests.map((i) => i.weight));
+  $("interests").innerHTML = interests.map((i) => {
+    const trend = i.learned > 0.15 ? "▲ gelernt" : i.learned < -0.15 ? "▼ gelernt" : "";
+    return `<div class="int ${i.active ? "" : "off"}">
+      <div><div class="l">${esc(i.label)}${i.current ? ' <span class="s">· aktuell</span>' : ""}</div>
+        <div class="s">Gewicht ${i.weight.toFixed(2)} ${trend} · ${i.videos} Videos im Archiv${i.saturation >= 0.5 ? ` · gesättigt (${i.saturation.toFixed(1)})` : ""}</div></div>
+      <div class="row" style="margin:0">
+        <button class="small" data-w="${esc(i.id)}" data-d="-0.2" title="weniger">−</button>
+        <button class="small" data-w="${esc(i.id)}" data-d="0.2" title="mehr">+</button>
+        <button class="small" data-toggle="${esc(i.id)}" data-a="${i.active ? 0 : 1}">${i.active ? "aus" : "an"}</button>
+      </div>
+      <div class="bar"><i style="width:${Math.round((i.weight / maxW) * 100)}%"></i></div></div>`;
+  }).join("");
+  refreshInterests.data = interests;
+  refreshSelbstbild();
+}
+$("interests").addEventListener("click", async (e) => {
+  const d = e.target.dataset || {};
+  const list = refreshInterests.data || [];
+  let body = null;
+  if (d.w) {
+    const it = list.find((i) => i.id === d.w);
+    body = { id: d.w, base_weight: Math.max(0, Math.min(3, it.base_weight + +d.d)) };
+  } else if (d.toggle) body = { id: d.toggle, active: d.a === "1" };
+  if (!body) return;
+  try { await api("/api/interests", body); await Promise.all([refreshInterests(), refreshProgram()]); } catch (err) { toast(err.message); }
+});
+$("btn-ni").onclick = async () => {
+  try {
+    await api("/api/interests", { label: $("ni-label").value, keywords: $("ni-kw").value, queries: $("ni-q").value, current: $("ni-cur").checked });
+    $("ni-msg").className = "msg"; $("ni-msg").textContent = "Hinzugefügt – die Beschaffung sucht in Kürze danach.";
+    ["ni-label", "ni-kw", "ni-q"].forEach((id) => $(id).value = "");
+    api("/api/fetch", {});
+    refreshInterests();
+  } catch (e) { $("ni-msg").className = "msg err"; $("ni-msg").textContent = e.message; }
+};
+
+// ------------------------------------------------------------------ Archiv & Status
+async function refreshStatus() {
+  try {
+    const s = await api("/api/status");
+    const ready = s.videos.geeignet || 0;
+    $("c-ready").textContent = ready;
+    $("c-chan").textContent = (s.channels.pool || 0) + (s.channels.probe || 0) + " aktiv";
+    if (s.languages && document.activeElement !== $("lang-en")) $("lang-en").checked = s.languages.includes("en");
+    if (s.llm) {
+      KI.an = s.llm.ki !== false;
+      KI.bereit = !!s.llm.available;
+      $("llm-state").textContent = !KI.an ? "KI ausgeschaltet (Taste KI am Gerät) – Regie und Bewertung laufen über Regeln."
+        : s.llm.available
+        ? (s.llm.cpu ? `KI-Ersatz: ${s.llm.model} über ${s.llm.backend} – nur für Regie-Wünsche (langsamer), keine Hintergrund-Analyse`
+          : s.llm.mini ? `KI-Ersatz: ${s.llm.model} über ${s.llm.backend}`
+          : `Analyst: ${s.llm.model} über ${s.llm.backend} aktiv · ${s.llm.analyzed} Videos analysiert` + (s.llm.last ? ` · zuletzt: ${s.llm.last}` : ""))
+        : `Analyst (Qwen): nicht aktiv – ${s.llm.error || "kein Modell"}. Regie und Bewertung laufen über Regeln.`;
+      if (document.activeElement !== $("llm-bg")) $("llm-bg").checked = !!s.llm.background;
+      if (s.llm.mini_ki) miniKiZeigen(s.llm.mini_ki);
+      $("llm-key-row").style.display = (!s.llm.available && /Schlüssel/.test(s.llm.error || "")) || s.llm.has_key ? "" : "none";
+    }
+    $("c-quota").textContent = `${s.quota_used.toLocaleString("de-DE")} / 10.000`;
+    if (s.sendeverwaltung && !s.sendeverwaltung.fehler) renderZeit(s.sendeverwaltung);
+    renderEil(s.eilmeldung ?? null);
+    const ch = s.channels;
+    $("stats").innerHTML = [
+      ["Sendefähige Videos", ready],
+      ["Ausgeschlossen (Format, Sperre …)", s.videos.ausgeschlossen || 0],
+      ["Kanäle im Pool", ch.pool || 0],
+      ["Kanäle auf Probe (Feed wird gelesen)", ch.probe || 0],
+      ["Kanäle entdeckt", ch.entdeckt || 0],
+      ["Kanäle zurückgestellt", ch.zurueckgestellt || 0],
+      ["Kanäle ausgeschlossen", ch.ausgeschlossen || 0],
+      ["Doppelungen aussortiert", s.duplicates],
+      ["Suchbudget heute", `${s.quota_search} / ${s.search_budget}`],
+    ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    const f = s.fetcher;
+    $("fetch-state").className = "msg" + (f.last_error ? " err" : "");
+    $("fetch-state").textContent = f.last_error ? `Fehler: ${f.last_error}` :
+      (f.running ? "Beschaffung läuft …" : (f.last_action || "bereit")) + (f.last_run ? ` · zuletzt ${fmtTime(f.last_run)}` : "");
+    $("searches").innerHTML = s.searches.map((r) =>
+      `<div title="${esc(r.query)}"><span style="color:var(--muted)">${fmtTime(r.ts)} ${esc(PATHS[r.path] || r.path)}</span> „${esc(r.query)}“ → ` +
+      (r.error ? '<span style="color:var(--bad)">Fehler</span>' : `${r.new_videos} neu, ${r.new_channels ?? "?"} Kanäle`) + "</div>").join("");
+    $("paths").innerHTML = Object.entries(s.paths).map(([p, b]) =>
+      `<div class="pbar"><span>${esc(PATHS[p] || p)}</span><div class="track"><i style="width:${Math.min(100, Math.round(b.used / Math.max(1, b.budget) * 100))}%"></i></div>` +
+      `<span>${b.used} / ${b.budget}</span></div>`).join("");
+    $("data-dir").textContent = `Datenbank: ${s.data_dir}` + (s.has_key ? " · Schlüssel hinterlegt" : " · kein Schlüssel");
+    // Erster Start (frische Installation): ohne YouTube-Schlüssel gibt es kein Programm – Weg dorthin zeigen
+    if (!s.has_key && !powered) {
+      $("power-note").innerHTML = "Zuerst den eigenen <b>YouTube-API-Schlüssel</b> unter <a href=\"#key\">Einstellungen</a> " +
+        "eintragen (Anleitung in LIESMICH.txt) – danach Einschalten.";
+    }
+    $("tmdb-state").textContent = s.tmdb
+      ? "TMDB: Schlüssel hinterlegt – die Videothek holt deutsche Filmplakate. Diese Anwendung nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert."
+      : "TMDB: kein Schlüssel – Videothek-Cover kommen aus Wikipedia (meist englisch). Kostenloser Schlüssel: themoviedb.org → Einstellungen → API.";
+    serverDa(true);
+  } catch (e) { if (e instanceof TypeError) serverDa(false); }   // TypeError = keine Verbindung
+}
+// Server nicht erreichbar: deutlich anzeigen, statt still zu scheitern
+function serverDa(da) {
+  const c = $("c-server");
+  c.hidden = da;
+  if (!da) c.textContent = "⚠ Server nicht erreichbar – python server.py starten";
+}
+$("btn-fetch").onclick = () => { api("/api/fetch", {}); toast("Beschaffung angestoßen."); setTimeout(refreshStatus, 1500); };
+
+const OUTCOME = { gesendet: "✓", uebersprungen: "⏭", ausgefallen: "✗", unterbrochen: "■", laeuft: "▶" };
+async function refreshHistory() {
+  try {
+    const [{ history }, { events }] = await Promise.all([api("/api/history"), api("/api/events?limit=60")]);
+    $("history").innerHTML = history.map((h) =>
+      `<div title="${esc(h.reason || "")}"><span style="color:var(--muted)">${fmtTime(h.started_at)}</span> ${OUTCOME[h.status] || h.status} ` +
+      `${esc(h.title)} <span style="color:var(--muted)">${h.watched_s != null ? fmtDur(h.watched_s) + " / " : ""}${fmtDur(h.duration_s)}</span></div>`).join("")
+      || '<div class="empty">Noch nichts gesendet.</div>';
+    $("log").innerHTML = events.map((e) =>
+      `<div><span style="color:var(--muted)">${esc(e.ts.slice(11, 19))}</span> <span class="ty">${esc(e.type)}</span>` +
+      `${esc(e.video_id || "")}${e.position != null ? " @" + fmtDur(e.position) : ""}${e.payload ? " " + esc(e.payload) : ""}</div>`).join("");
+  } catch (e) {}
+}
+
+// ------------------------------------------------------------------ Gespeichert (Taste SPEICHERN)
+const GS = { liste: [], ids: new Set() };
+function gsZeigen(liste) {
+  GS.liste = liste || []; GS.ids = new Set(GS.liste.map((e) => e.video_id));
+  $("gs-zahl").textContent = GS.liste.length ? `· ${GS.liste.length}` : "";
+  $("gs-liste").innerHTML = GS.liste.map((e) => {
+    const stelle = e.position_s >= 30 ? fmtDur(e.position_s) : null;
+    return `<div class="gs-eintrag"><div class="t" title="${esc(e.titel)}">${esc(e.titel)}</div>` +
+      `<div class="k"><button class="small" data-gs-play="${esc(e.video_id)}">▶ von vorn</button>` +
+      (stelle ? `<button class="small" data-gs-play="${esc(e.video_id)}" data-ab="1">▶ ab ${stelle}</button>` : "") +
+      `<button class="small" data-gs-weg="${e.id}" title="Aus der Liste löschen">✕</button></div>` +
+      `<div class="m">${esc(e.kanal || "")} · gespeichert ${new Date(e.gespeichert).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ` +
+      `<a href="${esc(e.link_stelle)}" target="_blank" rel="noopener">auf YouTube öffnen</a></div></div>`;
+  }).join("") || '<div class="empty">Noch nichts gespeichert – Taste SPEICHERN am Fernseher merkt sich die laufende Sendung.</div>';
+  if (KS.seite && !KS.offen) stapelBauen();
+  pultLeds();
+}
+async function gsLaden() { try { gsZeigen((await api("/api/gespeichert")).liste); } catch (e) {} }
+async function speichern() {
+  const c = program.current;
+  if (!powered || !c) return toast("Erst einschalten – gespeichert wird die laufende Sendung.");
+  try {
+    const schonDa = GS.ids.has(c.video_id);
+    const r = await api("/api/gespeichert", { video_id: c.video_id, position: pos() });
+    gsZeigen(r.liste);
+    const p = r.eintrag?.position_s;
+    toast(`Gespeichert: ${c.title}` + (p >= 30 ? ` (Stelle ${fmtDur(p)})` : ""));
+    if (r.eintrag && document.body.classList.contains("tv-modus")) aufKassetteSchreiben(r.eintrag, !schonDa);
+  } catch (e) { toast(e.message); }
+}
+$("gs-liste").addEventListener("click", async (e) => {
+  const weg = e.target.closest("[data-gs-weg]");
+  if (weg) { try { gsZeigen((await api("/api/gespeichert/loeschen", { id: +weg.dataset.gsWeg })).liste); } catch (err) { toast(err.message); } return; }
+  const play = e.target.closest("[data-gs-play]");
+  if (!play) return;
+  const body = { video_id: play.dataset.gsPlay, ab_stelle: !!play.dataset.ab };
+  if (!powered) { GS.wartet = body; $("btn-power").click(); return; }
+  // wie ein Film aus dem Regal: laufende Sendung unterbrochen (fortsetzbar), nicht übersprungen
+  if (program.current) logEvent("videothek", { position: pos(), duration: dur(), payload: { gespeichert: body.video_id, nach: "gespeichert" } });
+  try {
+    program = await api("/api/gespeichert/abspielen", body);
+    renderProgram();
+    if (playerReady) playCurrent();
+    document.querySelector(".screen")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (err) { toast(err.message); }
+});
+gsLaden();
+
+// ------------------------------------------------------------------ Kassettenstapel (SPEICHERN / LADEN)
+// Drei Stapel mit je zwölf beschriftbaren Etiketten (vermessen im Bild 1408×768): x links/rechts oben (y=50) und
+// unten (y=700) – die Stapel stehen leicht schräg –, dazu die Oberkante jedes Etiketts.
+const STAPEL_SPALTEN = [
+  { oben: [207, 498], unten: [192, 485], y: [30, 85, 142, 201, 257, 316, 376, 437, 496, 557, 617, 678] },
+  { oben: [593, 882], unten: [586, 879], y: [30, 86, 142, 199, 257, 316, 376, 437, 498, 559, 620, 682] },
+  { oben: [977, 1266], unten: [983, 1276], y: [35, 91, 143, 201, 258, 317, 378, 437, 497, 558, 617, 679] },
+];
+const ETIKETT_H = 43;
+const STAPEL_PLAETZE = STAPEL_SPALTEN.reduce((n, sp) => n + sp.y.length, 0);   // 36 Kassetten je Bild
+const KS = { seite: 0, zurueck: null, offen: null };
+function stapelAnzahl() {
+  const hoechstes = GS.liste.reduce((m, e) => Math.max(m, e.fach ?? -1), -1);
+  return Math.max(1, Math.ceil((hoechstes + 2) / STAPEL_PLAETZE));       // immer mindestens eine freie Kassette
+}
+function etikettLage(fach) {
+  let i = fach % STAPEL_PLAETZE;
+  for (const sp of STAPEL_SPALTEN) {
+    if (i < sp.y.length) {
+      const y = sp.y[i], t = (y - 50) / 650;
+      const x0 = sp.oben[0] + (sp.unten[0] - sp.oben[0]) * t, x1 = sp.oben[1] + (sp.unten[1] - sp.oben[1]) * t;
+      return `left:${((x0 + 6) / 14.08).toFixed(3)}%;top:${((y + 2) / 7.68).toFixed(3)}%;` +
+        `width:${((x1 - x0 - 12) / 14.08).toFixed(3)}%;height:${((ETIKETT_H - 4) / 7.68).toFixed(3)}%`;
+    }
+    i -= sp.y.length;
+  }
+}
+function stapelBauen() {
+  const n = stapelAnzahl();
+  $("kassetten").style.setProperty("--stapel", n);
+  const nachFach = new Map(GS.liste.map((e) => [e.fach, e]));
+  let html = "";
+  for (let st = 0; st < n; st++) {
+    let etiketten = "";
+    for (let k = 0; k < STAPEL_PLAETZE; k++) {
+      const fach = st * STAPEL_PLAETZE + k, e = nachFach.get(fach);
+      if (!e) continue;
+      const dreh = (((fach * 37) % 7) - 3) * 0.35;                       // jede Kassette etwas anders beschriftet
+      const stelle = e.position_s >= 30 ? ` · gespeichert bei ${fmtDur(e.position_s)}` : "";
+      etiketten += `<button class="kassette voll${e.titel.length > 52 ? " lang" : ""}" data-fach="${fach}" data-kassette="${e.id}" ` +
+        `title="${esc(e.titel)}${esc(stelle)}" aria-label="${esc(e.titel)}" style="${etikettLage(fach)};--dreh:${dreh.toFixed(2)}deg">` +
+        `<span class="schrift">${esc(e.titel)}</span></button>`;
+    }
+    html += `<div class="stapel"><img src="/static/kassetten.jpg" alt="" draggable="false">` + etiketten +
+      (st === 0 ? `<div class="regal-schild">GESPEICHERT</div>` : "") +
+      `<button class="regal-pfeil links" data-stapel="${st}" aria-label="${st ? "Zurück" : "Zum Fernseher"}">${st ? "◀" : "📺"}</button>` +
+      (st ? `<button class="regal-pfeil links fernseh" data-stapel="0" aria-label="Zum Fernseher" title="Zum Fernseher">📺</button>` : "") +
+      (st < n - 1 ? `<button class="regal-pfeil rechts" data-stapel="${st + 2}" aria-label="Weitere Kassetten">▶</button>` : "") + `</div>`;
+  }
+  $("kassetten").innerHTML = html;
+  KS.offen = null;
+}
+function stapelSeite(n) {
+  clearTimeout(KS.zurueck);
+  menueZu();
+  KS.seite = Math.max(0, Math.min(stapelAnzahl(), n));
+  if (KS.seite) VT.seite = 0;
+  $("tv-band").style.setProperty("--seite", -KS.seite);
+}
+function kassetten(an) {
+  if (!an) { if (KS.seite) stapelSeite(0); return; }
+  if (!document.body.classList.contains("tv-modus")) return;
+  stapelBauen();
+  stapelSeite(1);
+}
+// Nach SPEICHERN: Gerät rutscht zur Seite, der Titel wird von Hand auf die (erste freie) Kassette geschrieben,
+// danach rutscht das Gerät zurück
+function aufKassetteSchreiben(eintrag, neu) {
+  stapelBauen();
+  stapelSeite(Math.floor(eintrag.fach / STAPEL_PLAETZE) + 1);
+  const k = document.querySelector(`#kassetten [data-fach="${eintrag.fach}"]`);
+  if (k) {
+    k.style.setProperty("--dauer", `${Math.min(3.2, 0.9 + eintrag.titel.length * 0.035).toFixed(2)}s`);
+    k.classList.add(neu ? "schreibt" : "neu");
+    k.querySelector(".schrift").style.animationDelay = "1s";            // erst wenn das Bild angekommen ist
+  }
+  KS.zurueck = setTimeout(() => stapelSeite(0), neu ? 6000 : 3500);
+}
+function menueZu() {
+  document.querySelector("#kassetten .kassetten-menue")?.remove();
+  document.querySelector("#kassetten .kassette.offen")?.classList.remove("offen");
+  KS.offen = null;
+}
+$("kassetten").addEventListener("click", async (e) => {
+  clearTimeout(KS.zurueck);
+  const pfeil = e.target.closest("[data-stapel]");
+  if (pfeil) return stapelSeite(+pfeil.dataset.stapel);
+  const knopf = e.target.closest("[data-ks]");
+  if (knopf) {
+    const eintrag = GS.liste.find((x) => x.id === KS.offen);
+    if (!eintrag) return menueZu();
+    if (knopf.dataset.ks === "weg") {
+      if (!knopf.classList.contains("sicher")) { knopf.classList.add("sicher"); knopf.textContent = "WIRKLICH LÖSCHEN?"; return; }
+      try { gsZeigen((await api("/api/gespeichert/loeschen", { id: eintrag.id })).liste); toast(`Gelöscht: ${eintrag.titel}`); }
+      catch (err) { toast(err.message); }
+      const seite = KS.seite;
+      stapelBauen();
+      stapelSeite(Math.max(1, Math.min(seite, stapelAnzahl())));
+      return;
+    }
+    const body = { video_id: eintrag.video_id, ab_stelle: knopf.dataset.ks === "ab" };
+    stapelSeite(0);                                                      // Gerät rutscht zurück, Kassette läuft
+    if (!powered) { GS.wartet = body; $("btn-power").click(); return; }
+    if (program.current) logEvent("umschalten", { position: pos(), duration: dur(), payload: { von: program.sender_aktiv || null, nach: "gespeichert" } });
+    try { program = await api("/api/gespeichert/abspielen", body); renderProgram(); if (playerReady) playCurrent(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const k = e.target.closest("[data-kassette]");
+  if (!k) return menueZu();
+  const id = +k.dataset.kassette;
+  if (KS.offen === id) return menueZu();
+  menueZu();
+  const eintrag = GS.liste.find((x) => x.id === id);
+  if (!eintrag) return;
+  KS.offen = id;
+  k.classList.add("offen");
+  const stelle = eintrag.position_s >= 30 ? fmtDur(eintrag.position_s) : null;
+  const m = document.createElement("div");
+  m.className = "kassetten-menue";
+  m.innerHTML = `<button data-ks="vorn">▶ LADEN</button>` + (stelle ? `<button data-ks="ab">▶ AB ${stelle}</button>` : "") +
+    `<button class="weg" data-ks="weg">✕ LÖSCHEN</button>`;
+  const oben = parseFloat(k.style.top), unten = oben + parseFloat(k.style.height);
+  m.style.left = `${parseFloat(k.style.left) + parseFloat(k.style.width) / 2}%`;
+  if (unten > 85) m.style.bottom = `${100 - oben + 0.8}%`; else m.style.top = `${unten + 0.8}%`;
+  k.parentElement.appendChild(m);
+});
+
+// ------------------------------------------------------------------ Notizzettel
+let noteDirty = false;
+function renderNote(data, setText) {
+  if (setText) { $("note").value = data.text; noteDirty = false; }
+  $("note-entries").innerHTML = data.entries.map((f) => {
+    let st;
+    if (f.kind === "kanal") {
+      st = f.channel ? `${esc(f.channel)} · ${f.channel_status === "pool" ? "fest im Kanalpool" : esc(f.channel_status)} · ${f.videos} Videos`
+        : (f.note ? esc(f.note) : "wird gesucht …");
+    } else {
+      st = f.videos ? `${f.videos} passende Videos im Archiv${f.aired ? ` · ${f.aired} gesendet` : ""}`
+        : (f.searched ? "noch nichts Passendes gefunden – genauer formulieren?" : "wird gesucht …");
+    }
+    return `<div class="fav"><span class="k">${esc(f.kind_label)}</span><span class="t">${esc(f.text)}</span><span class="st">${st}</span></div>`;
+  }).join("");
+  $("note-state").textContent = data.entries.length ? `${data.entries.length} Einträge` : "";
+}
+async function refreshNote(setText = false) {
+  try { renderNote(await api("/api/favorites"), setText && !noteDirty); } catch (e) {}
+}
+async function saveNote() {
+  try {
+    const r = await api("/api/favorites", { text: $("note").value });
+    renderNote(r, true);
+    toast(r.new ? `Notiert – ${r.new} neue${r.new === 1 ? "r Eintrag wird" : " Einträge werden"} jetzt gesucht.` : "Zettel gespeichert.");
+    refreshProgram();
+    setTimeout(() => refreshNote(), 8000);
+    setTimeout(() => refreshNote(), 25000);
+  } catch (e) {
+    const weg = e instanceof TypeError;
+    $("note-state").textContent = weg ? "⚠ nicht gespeichert – Server nicht erreichbar" : "⚠ nicht gespeichert";
+    toast(weg ? "Zettel nicht gespeichert: Der Server ist nicht erreichbar. Dein Text bleibt stehen – bitte gleich noch einmal speichern."
+              : `Zettel nicht gespeichert: ${e.message}`);
+    if (weg) serverDa(false);
+  }
+}
+$("note").addEventListener("input", () => { noteDirty = true; $("note-state").textContent = "nicht gespeichert"; });
+$("note").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } });
+$("btn-note").onclick = saveNote;
+
+// ------------------------------------------------------------------ Kanäle
+async function refreshChannels() {
+  try {
+    const q = encodeURIComponent($("ch-q").value.trim());
+    const { channels, kinds } = await api(`/api/channels?status=${$("ch-status").value}&q=${q}`);
+    KINDS = kinds;
+    const kindOpts = (sel) => `<option value="">Art unbekannt</option>` +
+      Object.entries(kinds).map(([k, l]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
+    $("channels").innerHTML = channels.map((c) =>
+      `<div class="ch"><div class="top"><span class="l" title="${esc(c.title)}">${esc(c.title)}</span>` +
+      `<span class="s">${c.videos} Videos · ${c.aired} gesendet${c.score ? ` · Echo ${c.score > 0 ? "+" : ""}${c.score}` : ""}</span></div>` +
+      `<div class="acts"><select data-kind="${esc(c.channel_id)}">${kindOpts(c.kind)}</select>` +
+      Object.entries(CH_STATUS).map(([st, l]) =>
+        `<button class="small ${c.status === st ? "on" : ""}" data-chs="${st}" data-ch="${esc(c.channel_id)}">${l}</button>`).join("") +
+      (c.status === "entdeckt" ? '<span class="s">entdeckt</span>' : "") +
+      (c.status_by === "nutzer" ? '<span class="s">· von dir gesetzt</span>' : "") + "</div></div>").join("")
+      || '<div class="empty">Keine Kanäle.</div>';
+  } catch (e) {}
+}
+$("channels").addEventListener("click", async (e) => {
+  const { chs, ch } = e.target.dataset || {};
+  if (!chs) return;
+  try { program = await api("/api/channels", { channel_id: ch, status: chs }); renderProgram(); refreshChannels(); } catch (err) { toast(err.message); }
+});
+$("channels").addEventListener("change", async (e) => {
+  const cid = e.target.dataset?.kind;
+  if (!cid) return;
+  try { await api("/api/channels", { channel_id: cid, kind: e.target.value || null, replan: false }); toast("Kanalart gespeichert."); } catch (err) { toast(err.message); }
+});
+let chTimer;
+$("ch-q").addEventListener("input", () => { clearTimeout(chTimer); chTimer = setTimeout(refreshChannels, 300); });
+$("ch-status").addEventListener("change", refreshChannels);
+$("btn-star").onclick = async () => {
+  const c = program.current;
+  if (!c) return;
+  try {
+    program = await api("/api/channels", { channel_id: c.channel_id, status: "pool", replan: false });
+    renderProgram(); refreshChannels();
+    toast(`${c.channel_title} ist jetzt fest im Kanalpool – neue Videos werden regelmäßig abgeholt.`);
+  } catch (e) { toast(e.message); }
+};
+
+// ------------------------------------------------------------------ Einstellungen
+async function saveKey() {
+  const k = $("key").value.trim();
+  if (!k) return;
+  try {
+    await api("/api/config", { youtube_api_key: k });
+    $("key").value = "";
+    $("cfg-msg").className = "msg"; $("cfg-msg").textContent = "Gespeichert.";
+    refreshStatus();
+  } catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+}
+$("btn-key").onclick = saveKey;
+async function saveLlmKey() {
+  const k = $("llm-key").value.trim();
+  if (!k) return;
+  try {
+    await api("/api/config", { llm_api_key: k });
+    $("llm-key").value = "";
+    $("cfg-msg").className = "msg"; $("cfg-msg").textContent = "LM-Studio-Schlüssel gespeichert – Verbindung wird geprüft …";
+    setTimeout(refreshStatus, 1500);
+  } catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+}
+$("btn-llm-key").onclick = saveLlmKey;
+async function saveTmdbKey() {
+  const k = $("tmdb-key").value.trim();
+  if (!k) return;
+  try {
+    await api("/api/config", { tmdb_api_key: k });
+    $("tmdb-key").value = "";
+    $("cfg-msg").className = "msg"; $("cfg-msg").textContent = "TMDB-Schlüssel gespeichert – deutsche Plakate werden nach und nach geholt.";
+    refreshStatus();
+  } catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+}
+$("btn-tmdb-key").onclick = saveTmdbKey;
+$("tmdb-key").addEventListener("keydown", (e) => e.key === "Enter" && saveTmdbKey());
+$("llm-bg").onchange = async () => {
+  try { await api("/api/config", { llm_background: $("llm-bg").checked }); refreshStatus(); }
+  catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+};
+$("llm-key").addEventListener("keydown", (e) => e.key === "Enter" && saveLlmKey());
+// Mini-KI: Wahl CPU / Grafikkarte / aus und Laden auf Knopfdruck. Die Grafikkarte wird nie von selbst genommen.
+function miniKiZeigen(m) {
+  $("mini-ki").style.display = m.noetig ? "" : "none";     // nur für alle ohne eigenes großes Sprachmodell
+  if (!m.noetig) return;
+  document.querySelectorAll('input[name="mini-modus"]').forEach((r) => { r.checked = r.value === m.modus; });
+  const v = m.vram;
+  const speicher = v ? `Grafikkarte ${v.name}: ${String(v.frei_gb).replace(".", ",")} von ${String(v.gesamt_gb).replace(".", ",")} GB frei` +
+    (m.gpu_passt ? " – die Mini-KI (~1,5 GB) passt auch dorthin, wenn du magst." : " – zu wenig frei, CPU empfohlen.") : "Grafikspeicher unbekannt – CPU empfohlen.";
+  const zustand = m.modus === "aus" ? "Aus: ohne LM Studio laufen Regie-Wünsche über Regeln und den eingebauten Wortabgleich."
+    : !m.ollama ? "Ollama ist nicht installiert oder läuft nicht. Für die Mini-KI bitte Ollama von ollama.com installieren (die App lädt keine Programme selbst)."
+    : m.laedt ? `Mini-KI (${m.modell}) wird geladen …`
+    : m.installiert ? `Bereit: ${m.installiert} auf der ${m.modus === "gpu" ? "Grafikkarte" : "CPU"}` + (m.aktiv ? " (arbeitet gerade, weil LM Studio nicht läuft)." : " – springt ein, wenn LM Studio nicht läuft.")
+    : `Noch keine Mini-KI geladen. „Mini-KI laden“ holt ${m.modell} (~1 GB) über Ollama.`;
+  $("mini-info").textContent = zustand + (m.modus !== "aus" ? " · " + speicher : "") + (m.ladefehler ? " · " + m.ladefehler : "");
+  $("mini-laden-row").style.display = m.modus !== "aus" && m.ollama && !m.installiert && !m.laedt ? "" : "none";
+}
+document.querySelectorAll('input[name="mini-modus"]').forEach((r) => r.addEventListener("change", async () => {
+  try { await api("/api/config", { llm_mini: r.value }); refreshStatus(); }
+  catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+}));
+$("btn-mini-laden").onclick = async () => {
+  if (!confirm("Mini-KI (qwen2.5:1.5b, etwa 1 GB) jetzt über Ollama herunterladen?")) return;
+  try { await api("/api/llm/mini_laden", {}); toast("Mini-KI wird geladen – das dauert ein paar Minuten."); refreshStatus(); }
+  catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+};
+$("lang-en").onchange = async () => {
+  const languages = $("lang-en").checked ? ["de", "en"] : ["de"];
+  try {
+    await api("/api/config", { languages });
+    $("cfg-msg").className = "msg"; $("cfg-msg").textContent = $("lang-en").checked ? "Englischsprachige Videos sind jetzt dabei." : "Nur noch deutschsprachige Videos.";
+    refreshStatus(); if (powered) refreshProgram();
+  } catch (e) { $("cfg-msg").className = "msg err"; $("cfg-msg").textContent = e.message; }
+};
+$("key").addEventListener("keydown", (e) => e.key === "Enter" && saveKey());
+
+// ------------------------------------------------------------------ Verlauf
+function renderHist(r) {
+  $("hist-top").innerHTML = r.entries ? `<div class="s">${r.entries} Videos im Verlauf · häufigste Kanäle:</div>` +
+    r.top_channels.map((c) => `<div>${esc(c.title)} <span class="s">${c.n}× · ${c.channel_id ? esc(c.note || "zugeordnet") : (c.n >= 2 ? "wird gesucht" : "nur einmal gesehen")}</span></div>`).join("") : "";
+}
+function themenText(r) {
+  const t = r.themen || {}, teile = [];
+  if ((t.neu || []).length) teile.push("Neue Interessen: " + t.neu.map((x) => `${x.label} (${x.treffer})`).join(", "));
+  if ((t.bestaetigt || []).length) teile.push("Bestätigt: " + t.bestaetigt.map((x) => `${x.label} (${x.treffer})`).join(", "));
+  if ((t.ergaenzt || []).length) teile.push("Stichwörter ergänzt: " + t.ergaenzt.map((x) => x.label).join(", "));
+  if (r.channels_pending) teile.push(`${r.channels_pending} mehrfach gesehene Kanäle werden im Hintergrund gesucht`);
+  return teile.length ? " " + teile.join(". ") + "." : "";
+}
+async function refreshHist() { try { renderHist(await api("/api/history_import")); } catch (e) {} }
+$("btn-hist").onclick = async () => {
+  const text = $("hist-text").value;
+  if (!text.trim()) return;
+  $("hist-msg").className = "msg"; $("hist-msg").textContent = "Wird ausgewertet …";
+  try {
+    const r = await api("/api/history_import", { text });
+    $("hist-msg").textContent = `${r.found} Einträge erkannt, ${r.new} neu, ${r.skipped} übergangen (Einschlafvideos, ASMR).` +
+      (r.channels_from_links ? ` ${r.channels_from_links} Kanäle über Links zugeordnet.` : "") + themenText(r);
+    $("hist-text").value = "";
+    renderHist(r); refreshInterests(); refreshChannels(); if (powered) refreshProgram();
+  } catch (e) { $("hist-msg").className = "msg err"; $("hist-msg").textContent = e.message; }
+};
+// Takeout-Datei im Browser zu kompakten Einträgen verdichten (die Datei kann viele MB groß sein)
+const VID_RE = /(?:v=|\/shorts\/|youtu\.be\/)([\w-]{11})/, CH_RE = /\/channel\/(UC[\w-]{22})/;
+function takeoutEntries(text, name) {
+  const out = [];
+  if (/\.json$/i.test(name) || text.trimStart().startsWith("[")) {
+    for (const it of JSON.parse(text)) {
+      if (!it.titleUrl) continue;
+      const det = (it.details || []).map((d) => d.name || "").join(" ").toLowerCase();
+      if (/ads|anzeige|werbung/.test(det)) continue;
+      const sub = (it.subtitles || [])[0] || {};
+      out.push({ title: it.title, channel: sub.name, channel_id: (CH_RE.exec(sub.url || "") || [])[1],
+        video_id: (VID_RE.exec(it.titleUrl) || [])[1], watched_at: it.time });
+    }
+  } else {
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    for (const cell of doc.querySelectorAll(".content-cell")) {
+      const links = cell.querySelectorAll("a");
+      if (links.length < 2 || !VID_RE.test(links[0].href)) continue;
+      out.push({ title: links[0].textContent, channel: links[1].textContent,
+        channel_id: (CH_RE.exec(links[1].href) || [])[1], video_id: (VID_RE.exec(links[0].href) || [])[1] });
+    }
+  }
+  return out.slice(0, 20000);   // Takeout ist neueste zuerst
+}
+$("hist-file").onchange = async () => {
+  const f = $("hist-file").files[0];
+  if (!f) return;
+  $("hist-msg").className = "msg"; $("hist-msg").textContent = `${f.name} wird gelesen …`;
+  try {
+    const entries = takeoutEntries(await f.text(), f.name);
+    if (!entries.length) throw new Error("Keine Einträge erkannt – ist das die Datei watch-history aus dem Takeout?");
+    $("hist-msg").textContent = `${entries.length} Einträge werden übernommen …`;
+    const r = await api("/api/history_import", { entries });
+    $("hist-msg").textContent = `${r.found} Einträge, ${r.new} neu, ${r.skipped} übergangen. ${r.channels_from_links} Kanäle zugeordnet, ` +
+      `${r.channels_added || 0} oft gesehene Kanäle aufgenommen.` + themenText(r);
+    renderHist(r); refreshInterests(); refreshChannels(); if (powered) refreshProgram();
+  } catch (e) { $("hist-msg").className = "msg err"; $("hist-msg").textContent = e.message; }
+  $("hist-file").value = "";
+};
+$("btn-hist-clear").onclick = async () => {
+  if (!confirm("Eingefügten Verlauf vergessen? Das Profil rechnet ohne ihn weiter.")) return;
+  renderHist(await api("/api/history_import/clear", {})); refreshInterests();
+};
+
+// ------------------------------------------------------------------ Start
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); }
+tick(); setInterval(tick, 10000);
+api("/api/program").then((p) => renderSender(p.sender)).catch(() => {});
+refreshStatus(); refreshInterests(); refreshHistory(); refreshChannels(); refreshNote(true); refreshHist();
+setInterval(() => { refreshNote(); refreshSelbstbild(); }, 60000);
+setInterval(refreshStatus, 10000);
+setInterval(() => { refreshHistory(); refreshHist(); if (powered) refreshProgram(); }, 30000);
+</script>
+</body>
+</html>

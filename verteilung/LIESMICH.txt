@@ -1,0 +1,54 @@
+MEIN FERNSEHEN – persönlicher Fernsehsender aus öffentlichen YouTube-Videos
+===========================================================================
+
+INSTALLIEREN
+  1. ZIP-Datei entpacken (Rechtsklick → „Alle extrahieren …“).
+  2. Im entpackten Ordner „installieren.cmd“ doppelklicken.
+     - Keine Administratorrechte nötig. Installiert wird nach %LOCALAPPDATA%\Programs\MeinFernsehen.
+     - Benötigt Python 3.10 oder neuer (getestet mit 3.12). Fehlt es, bietet das Skript an,
+       Python 3.12 über winget (Microsoft) zu installieren.
+     - Windows zeigt beim Doppelklick evtl. „Der Computer wurde durch Windows geschützt“ –
+       dann „Weitere Informationen“ → „Trotzdem ausführen“.
+  3. Danach startet „Mein Fernsehen“ im Browser. Später über Startmenü oder Desktop: „Mein Fernsehen“.
+
+ERSTER START – eigener YouTube-Schlüssel (kostenlos, Pflicht)
+  Die App fragt YouTube über die offizielle YouTube Data API v3. Jeder braucht dafür einen eigenen Schlüssel:
+  1. https://console.cloud.google.com → oben ein Projekt anlegen.
+  2. „APIs & Dienste“ → „Bibliothek“ → „YouTube Data API v3“ → Aktivieren.
+  3. „APIs & Dienste“ → „Anmeldedaten“ → „Anmeldedaten erstellen“ → „API-Schlüssel“.
+  4. Den Schlüssel in der App unter „Einstellungen“ (unten auf der Seite) eintragen und speichern.
+  Das tägliche Kontingent (10.000 Einheiten) ist kostenlos; die App teilt es sich selbst ein.
+
+OPTIONAL
+  - Deutsche Filmplakate für die Videothek: kostenloser TMDB-Schlüssel
+    (themoviedb.org → Konto → Einstellungen → API), unter „Einstellungen“ eintragen.
+  - KI (Taste „KI“ am Fernseher): Mit LM Studio oder Ollama und einem Qwen-Modell auf dem eigenen PC versteht
+    die Regie frei formulierte Wünsche und schreibt Ansagen. Ohne KI läuft alles über feste Regeln.
+
+WICHTIG
+  - Abgespielt wird ausschließlich über den offiziellen YouTube-Player. Es wird nichts heruntergeladen,
+    Werbung wird nicht umgangen.
+  - Schlüssel und Einstellungen liegen nur auf diesem PC (config.local.json im Programmordner),
+    Verlauf, Bewertungen und Videothek in %LOCALAPPDATA%\PersonalTV. Nichts davon wird irgendwohin gesendet
+    außer den Suchanfragen an YouTube, Wikidata/Wikipedia und – falls eingetragen – TMDB.
+  - Die App läuft lokal (http://127.0.0.1:8765). Nur die Handy-Fernbedienung (Port 8770) ist im Heimnetz
+    erreichbar; sie kann ausschließlich Tasten senden und nur nach Kopplung per QR-Code.
+  - Diese Anwendung nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.
+
+HANDY ALS FERNBEDIENUNG
+  Am Fernseher die schmale Taste „Fernbedienung erhalten“ unter dem VU-Meter drücken und den QR-Code mit der
+  Handy-Kamera scannen (Handy und PC im selben WLAN). Die Fernbedienung läuft im Browser, nichts zu installieren.
+  Tipp: im Browser-Menü „Zum Startbildschirm hinzufügen“. Windows fragt beim ersten Start evtl., ob Python
+  im privaten Netzwerk kommunizieren darf – das ist für die Handy-Fernbedienung nötig.
+
+BEENDEN / PROBLEME
+  - Der Sender läuft im Hintergrund weiter, solange Windows läuft. Beenden: Task-Manager → „pythonw.exe“
+    (Mein Fernsehen) beenden, oder PC neu starten.
+  - Protokoll bei Problemen: %LOCALAPPDATA%\PersonalTV\server.log
+
+AKTUALISIEREN
+  Neue Version entpacken und wieder „installieren.cmd“ starten. Einstellungen und Daten bleiben erhalten.
+
+DEINSTALLIEREN
+  Windows-Einstellungen → Apps → Installierte Apps → „Mein Fernsehen“ → Deinstallieren.
+  Die eigenen Daten bleiben erhalten, außer man wählt beim Deinstallieren ausdrücklich, sie zu löschen.

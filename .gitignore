@@ -1,0 +1,30 @@
+# Schlüssel und persönliche Einstellungen – nie hochladen
+config.local.json
+config.local.tmp
+*.keystore
+*.jks
+signatur.local.properties
+local.properties
+.env*
+
+# Datenbanken, Sicherungen, Protokolle (die echte DB liegt ohnehin in %LOCALAPPDATA%\PersonalTV)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+fernbedienung.json
+
+# Gebautes
+dist/
+*.apk
+*.aab
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Vorlagenbilder aus dem Chat, lokale Werkzeug-Einstellungen
+/image_*.jpg
+.claude/

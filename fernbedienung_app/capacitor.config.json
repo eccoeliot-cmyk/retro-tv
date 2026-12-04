@@ -1,0 +1,7 @@
+{
+  "appId": "de.meinfernsehen.fernbedienung",
+  "appName": "Fernbedienung",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "backgroundColor": "#1b1b1b" }
+}

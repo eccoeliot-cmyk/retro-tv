@@ -1,0 +1,17 @@
+{
+  "name": "fernbedienung",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fernbedienung für „Mein Fernsehen“ als Android-App (Capacitor). Die Oberfläche kommt aus ../static/fernbedienung.",
+  "scripts": {
+    "www": "node bauen.mjs",
+    "apk": "node apk_bauen.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/core": "^8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3"
+  }
+}

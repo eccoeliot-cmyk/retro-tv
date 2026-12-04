@@ -1,0 +1,284 @@
+[
+  {
+    "id": "weltpolitik",
+    "label": "Internationale Politik",
+    "keywords": [
+      "politik",
+      "nato",
+      "eu",
+      "uno",
+      "regierung",
+      "außenpolitik",
+      "diplomatie",
+      "wahl",
+      "präsident",
+      "kanzler",
+      "sanktion",
+      "gipfel",
+      "china",
+      "usa",
+      "nahost",
+      "israel",
+      "iran"
+    ],
+    "queries": [
+      "Analyse internationale Politik",
+      "Weltlage Hintergrund",
+      "Außenpolitik Erklärung"
+    ],
+    "base_weight": 1.0,
+    "current": true,
+    "related": [
+      "Geopolitik Rohstoffe Analyse",
+      "Globaler Süden Weltordnung",
+      "Diplomatie Geschichte Verhandlungen",
+      "Wahlen Demokratie weltweit Reportage"
+    ]
+  },
+  {
+    "id": "ukraine",
+    "label": "Ukrainekrieg",
+    "keywords": [
+      "ukraine",
+      "ukrainisch",
+      "russland",
+      "russisch",
+      "putin",
+      "selenskyj",
+      "kiew",
+      "kyjiw",
+      "donbas",
+      "front"
+    ],
+    "queries": [
+      "Ukraine Krieg Analyse",
+      "Ukraine Lage Hintergrund"
+    ],
+    "base_weight": 1.0,
+    "current": true,
+    "related": [
+      "Ukraine Landwirtschaft Krieg Getreide",
+      "Krieg Folgen Afrika Getreide",
+      "Europäische Rüstungsindustrie Aufrüstung",
+      "Drohnenkrieg moderne Kriegsführung",
+      "Wiederaufbau Ukraine Wirtschaft"
+    ]
+  },
+  {
+    "id": "wirtschaft",
+    "label": "Wirtschaft & Industrie",
+    "keywords": [
+      "wirtschaft",
+      "inflation",
+      "konzern",
+      "börse",
+      "handel",
+      "industrie",
+      "rüstungsindustrie",
+      "zölle",
+      "energie",
+      "unternehmen",
+      "pleite"
+    ],
+    "queries": [
+      "Wirtschaft Dokumentation Hintergrund",
+      "Industrie Reportage"
+    ],
+    "base_weight": 0.8,
+    "current": false,
+    "related": [
+      "Lieferketten Globalisierung Doku",
+      "Energiewende Industrie Reportage",
+      "Konzerne Macht Dokumentation",
+      "Wirtschaftsgeschichte Doku"
+    ]
+  },
+  {
+    "id": "antike",
+    "label": "Antike & Römisches Reich",
+    "keywords": [
+      "rom",
+      "römer",
+      "römisch",
+      "antike",
+      "caesar",
+      "cäsar",
+      "legion",
+      "karthago",
+      "griechen",
+      "griechisch",
+      "pharao",
+      "ägypten",
+      "augustus",
+      "nero"
+    ],
+    "queries": [
+      "Dokumentation Römisches Reich",
+      "Antike Dokumentation",
+      "Archäologie Antike Doku"
+    ],
+    "base_weight": 1.0,
+    "current": false,
+    "related": [
+      "Archäologie Ausgrabung Dokumentation",
+      "Antike Technik Ingenieure",
+      "Völkerwanderung Dokumentation",
+      "Byzanz Dokumentation",
+      "Antike Schlachtfelder Archäologie"
+    ]
+  },
+  {
+    "id": "kalter_krieg",
+    "label": "Kalter Krieg & Zeitgeschichte",
+    "keywords": [
+      "kalter krieg",
+      "ddr",
+      "sowjet",
+      "udssr",
+      "mauer",
+      "stasi",
+      "kuba",
+      "warschauer pakt",
+      "atomkrieg",
+      "nachkriegszeit",
+      "wende"
+    ],
+    "queries": [
+      "Dokumentation Kalter Krieg",
+      "DDR Dokumentation",
+      "Zeitgeschichte Doku"
+    ],
+    "base_weight": 1.0,
+    "current": false,
+    "related": [
+      "Spionage Geheimdienst Dokumentation",
+      "Atomwaffen Geschichte Doku",
+      "Wettlauf ins All Geschichte",
+      "Stellvertreterkriege Dokumentation"
+    ]
+  },
+  {
+    "id": "militaergeschichte",
+    "label": "Militärgeschichte & Strategie",
+    "keywords": [
+      "schlacht",
+      "armee",
+      "strategie",
+      "weltkrieg",
+      "militär",
+      "wehrmacht",
+      "feldzug",
+      "feldherr",
+      "kriegsführung",
+      "panzer",
+      "luftkrieg",
+      "logistik"
+    ],
+    "queries": [
+      "Dokumentation Militärgeschichte",
+      "Zweiter Weltkrieg Dokumentation",
+      "Militärstrategie Analyse"
+    ],
+    "base_weight": 1.0,
+    "current": false,
+    "related": [
+      "Militärlogistik Geschichte",
+      "Feldherren Biografie Dokumentation",
+      "Kriegswirtschaft Geschichte",
+      "Wie sich Kriegsführung verändert hat",
+      "Festungen Burgen Belagerung Doku"
+    ]
+  },
+  {
+    "id": "ki_technik",
+    "label": "KI & Technologie",
+    "keywords": [
+      "ki",
+      "künstliche intelligenz",
+      "ai",
+      "chatgpt",
+      "roboter",
+      "technologie",
+      "chip",
+      "halbleiter",
+      "computer",
+      "software",
+      "algorithmus",
+      "digital"
+    ],
+    "queries": [
+      "Künstliche Intelligenz Dokumentation",
+      "Technologie Zukunft Doku",
+      "KI erklärt"
+    ],
+    "base_weight": 1.0,
+    "current": false,
+    "related": [
+      "Halbleiter Chips Geopolitik",
+      "Robotik Forschung Reportage",
+      "Überwachung Daten Gesellschaft Doku",
+      "Computer Geschichte Dokumentation"
+    ]
+  },
+  {
+    "id": "wissenschaft",
+    "label": "Wissenschaft & Raumfahrt",
+    "keywords": [
+      "wissenschaft",
+      "forschung",
+      "physik",
+      "universum",
+      "weltraum",
+      "raumfahrt",
+      "nasa",
+      "esa",
+      "mars",
+      "biologie",
+      "evolution",
+      "klima",
+      "quanten"
+    ],
+    "queries": [
+      "Wissenschaft Dokumentation",
+      "Raumfahrt Dokumentation",
+      "Forschung erklärt"
+    ],
+    "base_weight": 0.9,
+    "current": false,
+    "related": [
+      "Weltraumteleskop Entdeckungen",
+      "Medizin Forschung Dokumentation",
+      "Ozean Tiefsee Dokumentation",
+      "Wissenschaftsgeschichte Doku"
+    ]
+  },
+  {
+    "id": "investigativ",
+    "label": "Investigative Recherche",
+    "keywords": [
+      "recherche",
+      "investigativ",
+      "enthüllung",
+      "skandal",
+      "korruption",
+      "undercover",
+      "betrug",
+      "mafia",
+      "kriminalität",
+      "ermittlungen"
+    ],
+    "queries": [
+      "Investigative Recherche Reportage",
+      "Enthüllung Dokumentation",
+      "Undercover Reportage"
+    ],
+    "base_weight": 1.0,
+    "current": false,
+    "related": [
+      "Wirtschaftskriminalität Recherche",
+      "Desinformation Recherche Netzwerke",
+      "Lobbyismus Recherche Doku",
+      "Organisierte Kriminalität Reportage"
+    ]
+  }
+]

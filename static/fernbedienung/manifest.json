@@ -1,0 +1,11 @@
+{
+  "name": "Fernbedienung – Mein Fernsehen",
+  "short_name": "Fernbedienung",
+  "start_url": "/fb/",
+  "scope": "/fb/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1b1b",
+  "theme_color": "#1b1b1b",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -1,0 +1,435 @@
+{
+  "_hinweis": "Themen, die der Sender aus einem eingefügten Verlauf ableiten kann. sender: true = ein Sender braucht das Thema (True Crime, Comedy, Podcast, Musik) – es wird immer angelegt, mit geringem Gewicht, bis der Verlauf es bestätigt. Alle anderen werden erst angelegt, wenn mindestens 'min_treffer' Videos im Verlauf dazu passen. ergaenzungen = zusätzliche Stichwörter für vorhandene Interessen (auch für Senderthemen, deren Stichwörter in der Datenbank schon stehen), damit auch englische Titel erkannt werden. Stichwörter: kurz (unter 5 Zeichen) = ganzes Wort, sonst auch Wortanfang.",
+  "min_treffer": 3,
+  "min_anteil": 0.02,
+  "gewicht_sender": 0.5,
+  "gewicht_verlauf": 1.0,
+  "themen": [
+    {
+      "id": "true_crime",
+      "label": "True Crime & Polizei",
+      "sender": true,
+      "keywords": [
+        "true crime",
+        "bodycam",
+        "body cam",
+        "cops",
+        "police",
+        "polizei",
+        "polizist",
+        "deputy",
+        "deputies",
+        "sheriff",
+        "serial killer",
+        "serienmörder",
+        "mörder",
+        "mord",
+        "murder",
+        "kriminalfall",
+        "verbrechen",
+        "verbrecher",
+        "criminal",
+        "festnahme",
+        "festgenommen",
+        "arrest",
+        "verhaftet",
+        "verhör",
+        "interrogation",
+        "courtroom",
+        "house of horrors",
+        "welfare check",
+        "sex offender",
+        "shoplifter",
+        "detective",
+        "ermittler",
+        "kripo",
+        "aktenzeichen",
+        "cold case",
+        "entführung",
+        "kidnapping",
+        "fbi"
+      ],
+      "queries": [
+        "True Crime Doku deutsch",
+        "Kriminalfall Doku",
+        "Bodycam Polizei Einsatz",
+        "ungelöste Kriminalfälle",
+        "Gerichtsreportage"
+      ],
+      "related": [
+        "Polizei Reportage Einsatz",
+        "Kriminalfälle Deutschland Doku"
+      ]
+    },
+    {
+      "id": "comedy",
+      "label": "Comedy & Kabarett",
+      "sender": true,
+      "keywords": [
+        "comedy",
+        "comedian",
+        "stand-up",
+        "stand up",
+        "standup",
+        "kabarett",
+        "kabarettist",
+        "satire",
+        "crowdwork",
+        "heckler",
+        "prank",
+        "streich",
+        "humor",
+        "humorzone",
+        "spasszone",
+        "ganzes programm",
+        "witze",
+        "funny",
+        "ismo",
+        "torsten sträter",
+        "jürgen von der lippe",
+        "lisa eckhart",
+        "harald schmidt",
+        "serdar somuncu",
+        "fabi rommel",
+        "mario adrion",
+        "hazel brugger",
+        "olaf schubert",
+        "dieter nuhr",
+        "nightwash",
+        "quatsch comedy",
+        "wer stiehlt mir die show"
+      ],
+      "queries": [
+        "Stand-up Comedy ganzes Programm",
+        "Kabarett ganze Sendung",
+        "Comedy Special deutsch",
+        "Crowdwork Comedy",
+        "Satire Show"
+      ],
+      "related": [
+        "Comedy Club Auftritt",
+        "Kabarett Bühne live"
+      ]
+    },
+    {
+      "id": "gespraeche",
+      "label": "Gespräche & Podcasts",
+      "sender": true,
+      "keywords": [
+        "podcast",
+        "interview",
+        "im gespräch",
+        "gespräch mit",
+        "talk",
+        "livetalk",
+        "zu gast",
+        "ungeskriptet",
+        "einspruch",
+        "conversation",
+        "talkshow",
+        "gesprächsrunde"
+      ],
+      "queries": [
+        "Podcast ganzes Gespräch",
+        "langes Interview deutsch",
+        "Gespräch Experte Podcast"
+      ],
+      "related": [
+        "Talk Interview Hintergrund"
+      ]
+    },
+    {
+      "id": "musik_talente",
+      "label": "Musik-Talente & Straßenmusik",
+      "sender": true,
+      "keywords": [
+        "drummer",
+        "drum teacher",
+        "schlagzeug",
+        "gitarre",
+        "guitar",
+        "gitarrist",
+        "pianist",
+        "klavier",
+        "piano",
+        "straßenmusik",
+        "street performance",
+        "straßenperformance",
+        "busker",
+        "busking",
+        "wunderkind",
+        "prodigy",
+        "overqualified for the job",
+        "learns songs by ear"
+      ],
+      "queries": [
+        "Straßenmusik Talent",
+        "Drummer Reaction",
+        "Pianist Street Piano",
+        "Gitarre Wunderkind"
+      ],
+      "related": [
+        "Musiker reagiert",
+        "Street Performance Musik"
+      ]
+    },
+    {
+      "id": "youtube_szene",
+      "label": "YouTuber- & Streamer-Szene",
+      "keywords": [
+        "youtuber",
+        "streamer",
+        "influencer",
+        "twitch",
+        "kuchentv",
+        "apored",
+        "sakultendo",
+        "abk",
+        "langlebepapa",
+        "knossi",
+        "montanablack",
+        "asmongold",
+        "jack doherty",
+        "island boys"
+      ],
+      "queries": [
+        "YouTuber Drama Aufklärung",
+        "Influencer Skandal",
+        "Streamer Drama"
+      ],
+      "related": [
+        "Internet Kultur Doku"
+      ]
+    },
+    {
+      "id": "games",
+      "label": "Videospiele & Retro-Computer",
+      "keywords": [
+        "gta",
+        "videospiel",
+        "gaming",
+        "gamer",
+        "konsole",
+        "nintendo",
+        "sega",
+        "mega drive",
+        "playstation",
+        "xbox",
+        "retro",
+        "c64",
+        "amiga",
+        "rockstar",
+        "valve",
+        "steam",
+        "cga",
+        "atari",
+        "arcade",
+        "pixel"
+      ],
+      "queries": [
+        "Retro Gaming Doku",
+        "Videospiel Geschichte",
+        "Spielekonsole Geschichte"
+      ],
+      "related": [
+        "Computer Geschichte Heimcomputer"
+      ]
+    },
+    {
+      "id": "recht_justiz",
+      "label": "Recht & Justiz",
+      "keywords": [
+        "anwalt",
+        "gericht",
+        "urteil",
+        "verurteilt",
+        "klage",
+        "prozess",
+        "bverfg",
+        "richter",
+        "staatsanwalt",
+        "volksverhetzung",
+        "judge",
+        "court",
+        "lawyer",
+        "zeugenstand",
+        "eilantrag",
+        "eilanträge"
+      ],
+      "queries": [
+        "Anwalt erklärt Urteil",
+        "Gerichtsurteil erklärt",
+        "Rechtsfall Analyse"
+      ],
+      "related": [
+        "Justiz Reportage"
+      ]
+    },
+    {
+      "id": "us_politik",
+      "label": "US-Politik",
+      "keywords": [
+        "trump",
+        "biden",
+        "democrats",
+        "demokraten",
+        "republikaner",
+        "republicans",
+        "maga",
+        "midterms",
+        "white house",
+        "weißes haus",
+        "kongress",
+        "senat",
+        "truth social",
+        "kamala"
+      ],
+      "queries": [
+        "US Politik Analyse",
+        "Trump Analyse deutsch",
+        "USA Wahlen Hintergrund"
+      ],
+      "related": [
+        "Amerika Gesellschaft Reportage"
+      ]
+    },
+    {
+      "id": "dashcam_verkehr",
+      "label": "Dashcam & Verkehr",
+      "keywords": [
+        "dashcam",
+        "autobahn",
+        "unfall",
+        "crash compilation",
+        "road rage",
+        "verkehr",
+        "community cam"
+      ],
+      "queries": [
+        "Dashcam Deutschland",
+        "Verkehr Dashcam Kommentar"
+      ],
+      "related": []
+    },
+    {
+      "id": "nazizeit",
+      "label": "Nationalsozialismus & Zweiter Weltkrieg",
+      "keywords": [
+        "hitler",
+        "nazi",
+        "ns-",
+        "drittes reich",
+        "wehrmacht",
+        "gestapo",
+        "ss-",
+        "u-boote",
+        "zweiter weltkrieg",
+        "holocaust"
+      ],
+      "queries": [
+        "Doku Drittes Reich",
+        "Zweiter Weltkrieg Doku",
+        "NS-Zeit Dokumentation"
+      ],
+      "related": [
+        "Nachkriegszeit Doku"
+      ]
+    }
+  ],
+  "ergaenzungen": {
+    "ukraine": [
+      "russia",
+      "russian",
+      "russlands",
+      "kremlin",
+      "kreml",
+      "moskau",
+      "moscow",
+      "drohne",
+      "drone",
+      "krim",
+      "crimea",
+      "gerasimov",
+      "lagebericht"
+    ],
+    "weltpolitik": [
+      "geopolitik",
+      "geopolitics",
+      "polen",
+      "poland",
+      "estland",
+      "nordkorea",
+      "merz"
+    ],
+    "wirtschaft": [
+      "abverkauf",
+      "aktien",
+      "banking",
+      "billion",
+      "bitcoin",
+      "boykott",
+      "bubble",
+      "crash",
+      "economist",
+      "economy",
+      "fed",
+      "ki-blase",
+      "krypto",
+      "nvidia",
+      "oil prices",
+      "raffinerie",
+      "refineries",
+      "stock",
+      "trillion",
+      "wall street",
+      "zinsen",
+      "ölpreis"
+    ],
+    "ki_technik": [
+      "claude",
+      "künstliche",
+      "openai"
+    ],
+    "militaergeschichte": [
+      "soldat",
+      "soldier",
+      "marines",
+      "gewehr",
+      "elite-soldat"
+    ],
+    "true_crime": [
+      "karen",
+      "instant karma",
+      "killer",
+      "polizist",
+      "true crime live",
+      "welfare",
+      "hoarder",
+      "stalker",
+      "predator",
+      "psychopath",
+      "serienmörderin"
+    ],
+    "comedy": [
+      "crowd work",
+      "roast",
+      "michael mittermeier",
+      "olaf schubert",
+      "jeff dunham",
+      "heute-show",
+      "sträter",
+      "abdelkarim",
+      "pufpaff",
+      "stadelmann",
+      "atze schröder",
+      "pastewka"
+    ],
+    "gespraeche": [
+      "ich hab da mal ne frage",
+      "zu gast bei",
+      "im interview",
+      "podcast für deutschland",
+      "gespräch über"
+    ]
+  }
+}

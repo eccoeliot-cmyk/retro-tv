@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>if (location.pathname === "/fb") location.replace("/fb/" + location.search);   // ohne „/“ fänden Skript und Bild nicht</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1b">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<title>Fernbedienung</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1b1b; overflow: hidden; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; justify-content: center; align-items: flex-start; font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif; }
+  /* Alles in Bildkoordinaten (768 × 1376), per transform auf Bildschirmbreite skaliert */
+  body.alt { flex-direction: column; align-items: center; }
+  #rahmen { position: relative; flex: none; overflow: hidden; }
+  #fb { position: absolute; left: 0; top: 0; width: 768px; height: 1376px; transform-origin: 0 0;
+    background: url(fernbedienung.jpg) 0 0 / 768px 1376px no-repeat; }
+  .t { position: absolute; display: block; border: 0; padding: 0; margin: 0; background: transparent; cursor: pointer;
+    border-radius: 12px; color: transparent; font-size: 1px; }
+  .t:active, .t.druck { background: rgba(0, 0, 0, .28); box-shadow: inset 0 3px 8px rgba(0, 0, 0, .6); }
+  .rund { border-radius: 50%; }
+  /* Infrarot-Fenster: leuchtet beim Tastendruck */
+  #ir { position: absolute; left: 304px; top: 14px; width: 160px; height: 50px; border-radius: 6px; pointer-events: none;
+    transition: background .25s, box-shadow .25s; }
+  #ir.an { background: radial-gradient(ellipse at 50% 55%, rgba(255, 40, 30, .85), rgba(160, 0, 0, .25) 55%, transparent 75%);
+    box-shadow: 0 0 30px rgba(255, 40, 30, .5); transition: none; }
+  /* grünes Display rechts neben POWER */
+  #lcd { position: absolute; left: 254px; top: 84px; width: 436px; height: 96px; box-sizing: border-box; padding: 9px 16px;
+    background: linear-gradient(#1d2a1a, #2c3d26); border: 3px solid #2a2a2a; border-radius: 8px;
+    box-shadow: inset 0 3px 10px rgba(0, 0, 0, .8), 0 1px 0 rgba(255,255,255,.25); color: #9fe07a;
+    text-shadow: 0 0 6px rgba(140, 230, 100, .6); font: 700 25px/1.2 ui-monospace, "Courier New", monospace;
+    overflow: hidden; white-space: nowrap; }
+  #lcd .z2 { font-weight: 400; font-size: 22px; opacity: .9; }
+  #lcd .z3 { font-weight: 400; font-size: 19px; opacity: .75; }
+  #lcd.aus { color: #4d6b3f; text-shadow: none; }
+  /* Sendernamen unter den Zifferntasten */
+  .klein { position: absolute; color: #d8d8d4; font-size: 15px; text-align: center; pointer-events: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; line-height: 1; }
+  /* Zusatztasten: breit unter der Fernbedienung (bei wenig Platz als Fach hinter MEHR) */
+  #zusatz { box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 7px;
+    padding: 9px 12px 12px; background: linear-gradient(#9a9a98, #7d7d7b); border-left: 10px solid #5b3a22;
+    border-right: 10px solid #5b3a22; border-radius: 0 0 14px 14px; }
+  .alu { border: 1px solid #1c1c1c; border-radius: 9px; color: #f0f0ee; cursor: pointer; min-height: 0;
+    background: linear-gradient(#5a5a56, #3f3f3b 60%, #383834); box-shadow: 0 2px 0 #2a2a28, 0 3px 5px rgba(0, 0, 0, .35);
+    font: 700 13.5px/1.05 "Arial Narrow", "Roboto Condensed", Arial, sans-serif; letter-spacing: .03em; padding: 0 2px; }
+  .alu.breit { grid-column: span 2; }
+  .alu:active, .alu.druck { transform: translateY(2px); box-shadow: 0 0 0 #2a2a28, inset 0 2px 4px rgba(0, 0, 0, .5); }
+  #mehr { display: none; }
+  body.eng #mehr { display: block; box-sizing: border-box; height: 46px; font-size: 15px; border-radius: 0 0 14px 14px;
+    border-left: 10px solid #5b3a22; border-right: 10px solid #5b3a22; }
+  body.eng #zusatz { position: fixed; left: 0; right: 0; bottom: 0; height: 230px; margin: 0 auto; z-index: 5;
+    transform: translateY(105%); transition: transform .22s ease; box-shadow: 0 -10px 30px rgba(0,0,0,.6); border-radius: 14px 14px 0 0; }
+  body.eng.mehr #zusatz { transform: none; }
+  /* Leuchtende Tasten: spiegeln die Leuchtdioden am Gerät */
+  [data-k].leuchtet { --g: 255, 42, 42; }
+  [data-k][data-farbe="gruen"].leuchtet { --g: 61, 255, 74; }
+  [data-k][data-farbe="gelb"].leuchtet { --g: 255, 194, 42; }
+  .t.leuchtet { background: rgba(var(--g), .13); box-shadow: 0 0 6px 1px rgba(var(--g), .25), inset 0 0 6px rgba(var(--g), .35); }
+  .alu.leuchtet { border-color: rgba(var(--g), .55);
+    background: linear-gradient(rgba(var(--g), .24), rgba(var(--g), .1) 60%, #44443f);
+    box-shadow: 0 2px 0 #2a2a28, 0 0 6px 1px rgba(var(--g), .25); text-shadow: 0 0 4px rgba(var(--g), .6); }
+  /* ---------- Moderne Fernbedienung (Fernseher-Ansicht am PC aus), nach der Vorlage des Nutzers ---------- */
+  #modern { display: none; position: relative; width: 360px; height: 780px; transform-origin: top center; flex: none;
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: #d9dee4; }
+  body.modern { background: radial-gradient(circle at 50% 10%, #22272c, #101316 75%); }
+  body.modern #fb, body.modern #rahmen, body.modern #zusatz, body.modern #mehr { display: none; }
+  body.modern #modern { display: block; }
+  #modern .gehaeuse { position: absolute; inset: 8px 14px; border-radius: 46px;
+    background: linear-gradient(160deg, #2a2f34, #1c2024 70%); box-shadow: 0 20px 50px rgba(0,0,0,.6),
+    inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(255,255,255,.03); }
+  #modern button { position: absolute; border: 0; padding: 0; color: #d4d9df; cursor: pointer; font: 500 13px/1 inherit;
+    background: linear-gradient(160deg, #343a40, #24292e); box-shadow: 0 4px 10px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 3px #1a1d21; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; transition: box-shadow .15s, background .15s; }
+  #modern button.druck { transform: scale(.95); filter: brightness(1.25); }
+  #modern button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; }
+  #modern .rund { border-radius: 50%; }
+  #modern small { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8d969f; }
+  /* Grundschimmer wie in der Vorlage: links türkis, rechts bernstein, Power rot */
+  #modern .tuerkis { box-shadow: 0 4px 10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 3px #1a1d21,
+    0 0 9px 2px rgba(70, 215, 230, .28); }
+  #modern .bernstein { box-shadow: 0 4px 10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 3px #1a1d21,
+    0 0 9px 2px rgba(240, 160, 60, .28); }
+  #modern .power { color: #ff5a55; box-shadow: 0 4px 10px rgba(0,0,0,.55), 0 0 0 3px #1a1d21, 0 0 0 4px rgba(255,70,60,.45),
+    0 0 10px 2px rgba(255, 60, 50, .3); }
+  /* Leuchtdioden des Fernsehers: die Taste leuchtet schwach in ihrer Farbe */
+  #modern [data-k].leuchtet { color: rgb(var(--g)); box-shadow: 0 4px 10px rgba(0,0,0,.55), 0 0 0 3px #1a1d21,
+    0 0 0 4px rgba(var(--g), .4), 0 0 10px 2px rgba(var(--g), .28); }
+  #modern .anzeige { position: absolute; left: 40px; right: 40px; top: 102px; height: 50px; border-radius: 14px;
+    background: #121518; box-shadow: inset 0 2px 6px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.05);
+    padding: 7px 14px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-align: center; }
+  #modern .anzeige .z1 { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #7fe3ee; }
+  #modern .anzeige .z2 { font-size: 12.5px; color: #b8c0c8; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  #modern .anzeige .z3 { font-size: 10.5px; color: #7d8790; }
+  #modern .anzeige.aus .z1 { color: #8d969f; }
+  /* Steuerkreuz */
+  #modern .kreuz { position: absolute; left: 50px; top: 170px; width: 260px; height: 260px; border-radius: 50%;
+    background: conic-gradient(from 200deg, #49d6e4, #49d6e4 30%, #e9a44c 55%, #e9a44c 75%, #49d6e4);
+    box-shadow: 0 0 18px 2px rgba(73, 214, 228, .22), 0 0 18px 2px rgba(233, 164, 76, .12); padding: 3px; box-sizing: border-box; }
+  #modern .kreuz .glas { position: absolute; inset: 3px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 25%, #6a6f74, #45494d 55%, #36393c); box-shadow: inset 0 0 0 7px #1b1e21; }
+  #modern .kreuz button { background: transparent; box-shadow: none; color: #c7ccd1; }
+  #modern .kreuz button.leuchtet { background: transparent; box-shadow: none; filter: drop-shadow(0 0 4px rgba(var(--g), .55)); }
+  #modern .pfeil { width: 86px; height: 70px; border-radius: 18px; }
+  #modern .pfeil svg { width: 22px; height: 22px; }
+  #modern .k-o { left: 87px; top: 14px; }   #modern .k-u { left: 87px; top: 176px; }
+  #modern .k-l { left: 14px; top: 95px; width: 70px; }   #modern .k-r { left: 176px; top: 95px; width: 70px; }
+  #modern .ok { left: 82px; top: 82px; width: 96px; height: 96px; border-radius: 50% !important;
+    background: radial-gradient(circle at 40% 30%, #4a4f54, #33373b) !important; font-size: 26px; font-weight: 600;
+    color: #e8f9fb !important; box-shadow: 0 0 0 2px rgba(120, 225, 235, .55), 0 0 12px 2px rgba(73, 214, 228, .3) !important; }
+  #modern .ok small { font-size: 8px; }
+  /* Lautstärke / Sender */
+  #modern .schiene { width: 74px; height: 206px; border-radius: 37px; background: linear-gradient(#2c3136, #212529); }
+  #modern .schiene button { position: absolute; left: 4px; width: 66px; height: 76px; border-radius: 33px; background: transparent;
+    box-shadow: none; }
+  #modern .schiene .ob { top: 4px; } #modern .schiene .un { bottom: 4px; }
+  #modern .schiene b { position: absolute; left: 0; right: 0; top: 94px; text-align: center; font: 500 14px/1 inherit;
+    letter-spacing: .04em; color: #c4cad0; }
+  #modern .transport { left: 46px; top: 664px; width: 236px; height: 68px; border-radius: 34px;
+    background: linear-gradient(#30353a, #24282c); }
+  #modern .transport button { position: relative; display: inline-flex; width: 78px; height: 68px; background: transparent;
+    box-shadow: none; position: absolute; top: 0; }
+  #modern .mehr { left: 296px; top: 676px; width: 40px; height: 44px; border-radius: 12px; background: transparent !important;
+    box-shadow: none !important; color: #8d969f; }
+  /* Zusatzfach: Sender-Ziffern und Bild-/Programmtasten */
+  #fach { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 520px; border-radius: 30px 30px 46px 46px;
+    background: linear-gradient(#262b30, #1b1f23); box-shadow: 0 -12px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    transform: translateY(110%); transition: transform .25s ease; }
+  body.mehr #fach { transform: none; }
+  #fach .griff { position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #444a50; }
+  #fach .ziffer { width: 88px; height: 50px; border-radius: 16px; font-size: 20px; gap: 1px; }
+  #fach .ziffer small { font-size: 8.5px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fach .fx { width: 66px; height: 50px; border-radius: 16px; font-size: 15px; gap: 2px; }
+  #fach .fx small { font-size: 7.5px; }
+</style>
+</head>
+<body class="alt">
+<div id="rahmen"><div id="fb">
+  <div id="ir"></div>
+  <button class="t rund" data-k="power" data-led="power" style="left:134px;top:86px;width:88px;height:88px" aria-label="Ein / Aus">Ein / Aus</button>
+  <div id="lcd" class="anzeige aus"><div class="z1">FERNBEDIENUNG</div><div class="z2"></div><div class="z3"></div></div>
+  <button class="t" data-k="1"  style="left:142px;top:252px;width:106px;height:68px" aria-label="1">1</button>
+  <button class="t" data-k="2"  style="left:332px;top:252px;width:106px;height:68px" aria-label="2">2</button>
+  <button class="t" data-k="3"  style="left:522px;top:252px;width:106px;height:68px" aria-label="3">3</button>
+  <button class="t" data-k="4"  style="left:142px;top:357px;width:106px;height:68px" aria-label="4">4</button>
+  <button class="t" data-k="5"  style="left:332px;top:357px;width:106px;height:68px" aria-label="5">5</button>
+  <button class="t" data-k="6"  style="left:522px;top:357px;width:106px;height:68px" aria-label="6">6</button>
+  <button class="t" data-k="7"  style="left:142px;top:462px;width:106px;height:68px" aria-label="7">7</button>
+  <button class="t" data-k="8"  style="left:332px;top:462px;width:106px;height:68px" aria-label="8">8</button>
+  <button class="t" data-k="9"  style="left:522px;top:462px;width:106px;height:68px" aria-label="9">9</button>
+  <button class="t" data-k="info"  style="left:142px;top:568px;width:106px;height:68px" aria-label="Info">Info</button>
+  <button class="t" data-k="0"  style="left:332px;top:568px;width:106px;height:68px" aria-label="0">0</button>
+  <button class="t" data-k="videothek"  style="left:522px;top:568px;width:106px;height:68px" aria-label="Videothek">Videothek</button>
+  <div id="namen"></div>
+  <div class="klein" style="left:132px;top:632px;width:126px">INFO</div>
+  <div class="klein" style="left:512px;top:632px;width:126px">VIDEOTHEK</div>
+  <button class="t" data-k="mute"  style="left:328px;top:696px;width:112px;height:62px" aria-label="Ton aus">Ton aus</button>
+  <button class="t" data-k="vol+"  style="left:160px;top:782px;width:128px;height:78px" aria-label="Lauter">Lauter</button>
+  <button class="t" data-k="vol-"  style="left:160px;top:912px;width:128px;height:78px" aria-label="Leiser">Leiser</button>
+  <button class="t" data-k="ch+"  style="left:480px;top:782px;width:128px;height:78px" aria-label="Nächster Sender">Nächster Sender</button>
+  <button class="t" data-k="ch-"  style="left:480px;top:912px;width:128px;height:78px" aria-label="Vorheriger Sender">Vorheriger Sender</button>
+  <button class="t" data-k="speichern" data-led="speichern" data-farbe="gruen" style="left:104px;top:1056px;width:112px;height:62px" aria-label="Speichern">Speichern</button>
+  <button class="t" data-k="merken" data-led="merken" data-farbe="gelb" style="left:254px;top:1056px;width:112px;height:62px" aria-label="Merken">Merken</button>
+  <button class="t" data-k="play"  style="left:403px;top:1056px;width:112px;height:62px" aria-label="Play">Play</button>
+  <button class="t" data-k="pause"  style="left:553px;top:1056px;width:112px;height:62px" aria-label="Pause">Pause</button>
+  <button class="t" data-k="zurueck"  style="left:104px;top:1164px;width:162px;height:64px" aria-label="Zurück">Zurück</button>
+  <button class="t" data-k="skip"  style="left:328px;top:1164px;width:136px;height:64px" aria-label="Weiter">Weiter</button>
+  <button class="t" data-k="laden"  style="left:553px;top:1164px;width:112px;height:64px" aria-label="Kassetten">Kassetten</button>
+</div></div>
+<div id="zusatz">
+  <button class="alu" data-k="up" data-led="up" data-farbe="gruen">👍 GEFÄLLT</button>
+  <button class="alu" data-k="down" data-led="down">👎 NICHT</button>
+  <button class="alu" data-k="sperren" >⛔ SPERREN</button>
+  <button class="alu" data-k="ansicht" >ANSICHT</button>
+  <button class="alu" data-k="kon-" >KONTRAST −</button>
+  <button class="alu" data-k="kon+" >KONTRAST +</button>
+  <button class="alu" data-k="farbe-" >FARBE −</button>
+  <button class="alu" data-k="farbe+" >FARBE +</button>
+  <button class="alu" data-k="antenne" data-led="antenne" data-farbe="gelb">ANTENNE</button>
+  <button class="alu" data-k="roehre" data-led="roehre" data-farbe="gelb">RÖHRE</button>
+  <button class="alu" data-k="linear" data-led="linear" data-farbe="gruen">LINEAR</button>
+  <button class="alu" data-k="video" data-led="video" data-farbe="gelb">VHS-VORSPANN</button>
+  <button data-k="programm" data-led="programm" data-farbe="gelb" class="alu breit">PROGRAMM NEU</button>
+  <button data-k="ki" data-led="ki" data-farbe="gruen" class="alu breit">KI</button>
+</div>
+<button class="alu" id="mehr" data-mehr>▲ MEHR TASTEN</button>
+<div id="modern">
+  <div class="gehaeuse"></div>
+  <button class="rund power" data-k="power" data-led="power" style="left:38px;top:30px;width:60px;height:60px"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  <button class="tuerkis" data-k="ansicht" style="left:238px;top:34px;width:84px;height:52px;border-radius:26px" title="Oldschool-Ansicht"><svg viewBox="0 0 24 24"><path d="M10 8h10v10H10"/><path d="M3 13h11"/><path d="M11 10l3 3-3 3"/></svg></button>
+  <div class="anzeige aus"><div class="z1">FERNBEDIENUNG</div><div class="z2"></div><div class="z3"></div></div>
+  <div class="kreuz"><div class="glas"></div>
+    <button class="pfeil k-o" data-k="up" data-led="up" data-farbe="gruen"><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg><small>Gefällt</small></button>
+    <button class="pfeil k-u" data-k="down" data-led="down"><small>Nicht</small><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button>
+    <button class="pfeil k-l" data-k="merken" data-led="merken" data-farbe="gelb"><svg viewBox="0 0 24 24"><path d="M14 7l-5 5 5 5"/></svg><small>Merken</small></button>
+    <button class="pfeil k-r" data-k="skip"><svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></svg><small>Weiter</small></button>
+    <button class="ok" data-k="info">OK<small>Info</small></button>
+  </div>
+  <button class="rund tuerkis" data-k="zurueck" style="left:30px;top:462px;width:60px;height:60px"><svg viewBox="0 0 24 24"><path d="M9 8L5 12l4 4"/><path d="M5 12h10a4 4 0 0 1 0 8h-2"/></svg></button>
+  <button class="rund tuerkis" data-k="mute" style="left:30px;top:562px;width:60px;height:60px"><svg viewBox="0 0 24 24"><path d="M4 10h3l4-4v12l-4-4H4z"/><path d="M15 10l4 4M19 10l-4 4"/></svg></button>
+  <div class="schiene" style="position:absolute;left:104px;top:446px">
+    <button class="ob" data-k="vol+"><svg viewBox="0 0 24 24"><path d="M12 7v10M7 12h10"/></svg></button><b>VOL</b>
+    <button class="un" data-k="vol-"><svg viewBox="0 0 24 24"><path d="M7 12h10"/></svg></button></div>
+  <div class="schiene" style="position:absolute;left:182px;top:446px">
+    <button class="ob" data-k="ch+"><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></button><b>CH</b>
+    <button class="un" data-k="ch-"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button></div>
+  <button class="rund bernstein" data-k="videothek" style="left:270px;top:462px;width:60px;height:60px" title="Videothek"><svg viewBox="0 0 24 24"><path d="M4 11l8-6 8 6v8H4z"/><path d="M10 19v-5h4v5"/></svg></button>
+  <button class="rund bernstein" data-k="ki" data-led="ki" data-farbe="gruen" style="left:270px;top:562px;width:60px;height:60px" title="KI"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3"/></svg></button>
+  <div class="transport" style="position:absolute"></div>
+  <button data-k="pause" style="left:52px;top:664px;width:76px;height:68px;background:transparent;box-shadow:none"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+  <button data-k="play" style="left:126px;top:664px;width:76px;height:68px;background:transparent;box-shadow:none"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+  <button data-k="skip" style="left:200px;top:664px;width:76px;height:68px;background:transparent;box-shadow:none"><svg viewBox="0 0 24 24"><path d="M5 6l8 6-8 6zM13 6l6 6-6 6" fill="currentColor"/></svg></button>
+  <button class="mehr" data-mehr><svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="6" r="1"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="17" cy="10" r="1"/><rect x="5" y="14" width="14" height="6" rx="3"/></svg><small>Mehr</small></button>
+  <div id="fach"><div class="griff" data-mehr></div>
+    <button class="ziffer" data-k="1" style="left:28px;top:30px">1<small></small></button>
+    <button class="ziffer" data-k="2" style="left:126px;top:30px">2<small></small></button>
+    <button class="ziffer" data-k="3" style="left:224px;top:30px">3<small></small></button>
+    <button class="ziffer" data-k="4" style="left:28px;top:90px">4<small></small></button>
+    <button class="ziffer" data-k="5" style="left:126px;top:90px">5<small></small></button>
+    <button class="ziffer" data-k="6" style="left:224px;top:90px">6<small></small></button>
+    <button class="ziffer" data-k="7" style="left:28px;top:150px">7<small></small></button>
+    <button class="ziffer" data-k="8" style="left:126px;top:150px">8<small></small></button>
+    <button class="ziffer" data-k="9" style="left:224px;top:150px">9<small></small></button>
+    <button class="ziffer" data-k="0" style="left:126px;top:210px">0<small></small></button>
+    <button class="ziffer" data-k="zurueck" style="left:28px;top:210px;font-size:13px">⌫<small>Löschen</small></button>
+    <button class="ziffer" data-k="laden" style="left:224px;top:210px;font-size:15px">⏏<small>Kassetten</small></button>
+    <button class="fx" data-k="kon-"  style="left:22px;top:290px">◐−<small>Kontrast</small></button>
+    <button class="fx" data-k="kon+"  style="left:96px;top:290px">◐+<small>Kontrast</small></button>
+    <button class="fx" data-k="farbe-"  style="left:170px;top:290px">◍−<small>Farbe</small></button>
+    <button class="fx" data-k="farbe+"  style="left:244px;top:290px">◍+<small>Farbe</small></button>
+    <button class="fx" data-k="antenne" data-led="antenne" data-farbe="gelb" style="left:22px;top:352px">⌁<small>Antenne</small></button>
+    <button class="fx" data-k="roehre" data-led="roehre" data-farbe="gelb" style="left:96px;top:352px">▢<small>Röhre</small></button>
+    <button class="fx" data-k="linear" data-led="linear" data-farbe="gruen" style="left:170px;top:352px">⇉<small>Linear</small></button>
+    <button class="fx" data-k="video" data-led="video" data-farbe="gelb" style="left:244px;top:352px">▭<small>VHS</small></button>
+    <button class="fx" data-k="programm" data-led="programm" data-farbe="gelb" style="left:22px;top:414px">⟳<small>Prog. neu</small></button>
+    <button class="fx" data-k="sperren"  style="left:96px;top:414px">⊘<small>Sperren</small></button>
+    <button class="fx" data-k="speichern" data-led="speichern" data-farbe="gruen" style="left:170px;top:414px">●<small>Speichern</small></button>
+    <button class="fx" data-k="info"  style="left:244px;top:414px">ⓘ<small>Info</small></button>
+    <button class="fx" data-k="ansicht" style="left:96px;top:476px;width:140px;height:36px;font-size:11px">Oldschool-Ansicht</button>
+  </div>
+</div>
+<script src="fernbedienung.js"></script>
+</body>
+</html>

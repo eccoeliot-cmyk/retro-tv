@@ -1,0 +1,30 @@
+{
+  "_hinweis": "Tagesraster des Senders. start = Ortszeit (HH:MM). formate: Vorliebe 0–1 je Format. max_min/min_min: passende Länge. nachrichten_min: Abstand zwischen Nachrichten in Minuten (0 = keine). fest: Block soll pünktlich beginnen. themenabend: ein Thema prägt den Block. fortsetzung: Unterbrochenes darf wieder laufen. nachrichten_zeiten: feste Nachrichtenplätze (Ortszeit, etwa ±10/40 min) – entfallen, wenn das Profil eine Abneigung gegen Nachrichten zeigt.",
+  "nachrichten_zeiten": ["12:00", "15:00", "20:00"],
+  "bloecke": [
+    {"id": "nacht", "name": "Nachtprogramm", "start": "00:00",
+     "beschreibung": "Lange Dokus und Fortsetzungen",
+     "formate": {"doku": 1.0, "reportage": 0.8, "kurzbeitrag": 0.5, "nachricht": 0.1},
+     "min_min": 0, "max_min": 120, "nachrichten_min": 0, "fortsetzung": true},
+    {"id": "frueh", "name": "Frühprogramm", "start": "05:00",
+     "beschreibung": "Nachrichten und kurze Beiträge",
+     "formate": {"nachricht": 1.0, "kurzbeitrag": 0.9, "reportage": 0.6, "doku": 0.3},
+     "min_min": 0, "max_min": 25, "nachrichten_min": 45},
+    {"id": "tag", "name": "Tagesprogramm", "start": "09:00",
+     "beschreibung": "Gemischtes Programm",
+     "formate": {"reportage": 0.9, "kurzbeitrag": 0.8, "doku": 0.7, "nachricht": 0.6},
+     "min_min": 0, "max_min": 50, "nachrichten_min": 0, "fortsetzung": true},
+    {"id": "vorabend", "name": "Vorabend", "start": "17:30",
+     "beschreibung": "Aktuelles und Reportagen",
+     "formate": {"nachricht": 0.9, "reportage": 0.9, "kurzbeitrag": 0.8, "doku": 0.5},
+     "min_min": 0, "max_min": 35, "nachrichten_min": 0},
+    {"id": "hauptsendung", "name": "Hauptsendung", "start": "20:15", "fest": true, "themenabend": true,
+     "beschreibung": "Große Dokumentationen",
+     "formate": {"doku": 1.0, "reportage": 0.8, "kurzbeitrag": 0.2, "nachricht": 0.0},
+     "min_min": 20, "max_min": 110, "nachrichten_min": 0},
+    {"id": "spaet", "name": "Spätprogramm", "start": "22:30", "fest": true,
+     "beschreibung": "Analysen, Hintergründe, Entdeckungen",
+     "formate": {"reportage": 1.0, "doku": 0.9, "kurzbeitrag": 0.6, "nachricht": 0.3},
+     "min_min": 0, "max_min": 75, "nachrichten_min": 0}
+  ]
+}
