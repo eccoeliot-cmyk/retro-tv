@@ -60,6 +60,46 @@
   .fav .st { grid-column: 2; color: var(--muted); font-size: 12px; }
   .ctrl { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   #why { display: none; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  /* normale Ansicht: was sonst das Pult neben dem Fernseher kann, als zweite Reihe unter dem Bild */
+  .ctrl2 { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
+  .ctrl2 .trenn { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
+  .ctrl2 button.on { background: rgba(232, 176, 74, .18); border-color: var(--accent); }
+  .tv-modus .ctrl2 { display: none; }
+  /* normale Ansicht: Videothek und Kassetten in einem Fenster – nur Cover bzw. Etiketten, ohne Regalbild */
+  #fenster { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); }
+  #fenster.an { display: flex; align-items: center; justify-content: center; }
+  #fenster .rahmen { width: min(1180px, 94vw); height: min(820px, 90vh); display: flex; flex-direction: column;
+    background: #141418; border: 1px solid #ffd36b; border-radius: 12px; box-shadow: 0 20px 60px #000c; overflow: hidden; }
+  #fenster .kopf { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #3a3320;
+    font: 22px/1 "VT323", monospace; color: #ffd36b; letter-spacing: .12em; }
+  #fenster .kopf button { margin-left: auto; }
+  #fenster-inhalt { flex: 1; overflow: auto; padding: 12px 14px; }
+  #fenster .leiste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  #fenster .regal-suche, #fenster .regal-sortierung, #fenster .genre-legende { position: static; transform: none;
+    max-width: none; font-size: 17px; gap: 6px; padding: 4px 8px; border-width: 1px; border-radius: 6px; }
+  #fenster .regal-suche input { width: 240px; padding: 3px 6px; font-size: 16px; border-width: 1px; border-radius: 4px; }
+  #fenster .regal-sortierung button, #fenster .genre-legende button { padding: 2px 6px; border-width: 1px; border-radius: 4px; }
+  #fenster .genre-legende { flex-basis: 100%; justify-content: flex-start; gap: 4px 12px; }
+  #fenster .genre-legende .bestand { justify-content: flex-start; margin-top: 2px; padding-top: 4px; border-top-width: 1px; }
+  #fenster .genre-legende i { width: 10px; height: 10px; }
+  .vhs-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+  .vhs-raster .vhs { position: relative; aspect-ratio: 2 / 3; border-radius: 4px; box-shadow: 0 3px 10px #000a; }
+  .vhs-raster .vhs:hover, .vhs-raster .vhs:focus-visible { transform: translateY(-3px); outline: 2px solid #ffd36b; }
+  .vhs-raster .vhs .imdb { font-size: 12px; padding: 1px 4px; border-radius: 3px; }
+  .vhs-raster .vhs .genre { width: 10px; height: 10px; }
+  .vhs-raster .vhs.ohne .name { font-size: 13px; padding: 4px; }
+  .fenster-leer { padding: 40px 10px; text-align: center; color: #ddd; font-size: 15px; }
+  .kassetten-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .kassette-karte { position: relative; width: 100%; min-height: 66px; padding: 10px 14px; border: 0; border-radius: 6px;
+    background: linear-gradient(#f4ecd6, #e8dcbc); box-shadow: inset 0 0 0 6px #232327, 0 3px 10px #000a; color: #17205a;
+    text-align: left; cursor: pointer; }
+  .kassette-karte:hover, .kassette-karte.offen { box-shadow: inset 0 0 0 6px #232327, 0 0 0 2px #ffd36b, 0 0 14px rgba(255,211,107,.5); }
+  .kassette-karte .schrift { display: block; font: 700 21px/1.05 "Caveat", "Segoe Print", cursive; word-break: break-word; }
+  .kassette-karte small { display: block; margin-top: 3px; font: 12px/1 system-ui, sans-serif; color: #5b5a6a; }
+  .kassette-karte.schreibt .schrift { animation: schreiben var(--dauer, 2.4s) steps(28, end) .3s both; }
+  .kassette-karte.neu { animation: aufleuchten 1.4s ease-out .3s 1 both; }
+  .kassette-zeile .menue { display: flex; gap: 6px; margin-top: 6px; }
+  .kassette-zeile .menue .sicher { border-color: var(--bad); color: var(--bad); }
   #why.open { display: flex; }
   #why span { color: var(--muted); font-size: 12px; }
   #toast { min-height: 1.4em; font-size: 12px; color: var(--muted); margin-top: 6px; }
@@ -457,6 +497,15 @@
     font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a; letter-spacing: .06em;
     text-shadow: 0 0 .35cqw rgba(80,255,100,.75), .12cqw .12cqw 0 #000; }
   .osd.an { display: block; }
+  /* beim Einschalten, solange Schnee zu sehen ist: oben mittig, wie die Sendersuche alter Geräte */
+  .osd-suche { display: none; position: absolute; top: 7%; left: 0; right: 0; z-index: 6; pointer-events: none;
+    text-align: center; font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a;
+    letter-spacing: .06em; text-shadow: 0 0 .35cqw rgba(80,255,100,.75), .12cqw .12cqw 0 #000; }
+  .osd-suche.an { display: block; }
+  .osd-suche i { font-style: normal; animation: suchpunkt 1.2s steps(1) infinite; }
+  .osd-suche i:nth-child(2) { animation-delay: .4s; }
+  .osd-suche i:nth-child(3) { animation-delay: .8s; }
+  @keyframes suchpunkt { 0% { opacity: 0; } 33% { opacity: 1; } }
   .osd-balken { display: flex; align-items: center; gap: .22cqw; margin-top: .5cqw; }
   .osd-balken:empty { display: none; }
   .osd-balken i { width: .62cqw; height: 1.5cqw; background: rgba(80,255,100,.18); box-shadow: .1cqw .1cqw 0 #000; }
@@ -518,6 +567,7 @@
       <canvas id="antenne-rauschen" width="240" height="180"></canvas>
       <canvas id="einschalt-rauschen" width="200" height="150" aria-hidden="true"></canvas>
       <div id="testbild" aria-live="polite"><div class="tb-tafel"><b id="tb-titel"></b><span id="tb-zeile"></span></div></div>
+      <div class="osd-suche" id="osd-suche" aria-live="polite">PROGRAMM WIRD GESUCHT<i>.</i><i>.</i><i>.</i></div>
       <div class="osd" id="osd" aria-live="polite"><div class="osd-text"></div><div class="osd-balken"></div></div>
       <canvas id="vhs-stoerung" width="240" height="180"></canvas>
       <div class="crt-maske"></div>
@@ -607,6 +657,26 @@
         <button id="btn-roehre" title="Röhrenbild: RGB-Muster und Zeilen (Taste r)">▦</button>
         <button id="btn-antenne" title="Antennenempfang: ab und zu Rauschstreifen (Taste a)">📡</button>
       </div>
+    </div>
+    <div class="ctrl2" id="ctrl2">
+      <button class="small" data-taste="power" data-led="power" title="Ein- und ausschalten">⏻ Ein/Aus</button>
+      <button class="small" data-taste="vol-" title="Leiser">🔉</button>
+      <button class="small" data-taste="vol+" title="Lauter">🔊</button>
+      <button class="small" data-taste="kon-" title="Weniger Kontrast">◐ −</button>
+      <button class="small" data-taste="kon+" title="Mehr Kontrast">◐ +</button>
+      <button class="small" data-taste="farbe-" title="Blassere Farben – ganz unten schwarz-weiß">Farbe −</button>
+      <button class="small" data-taste="farbe+" title="Kräftigere Farben">Farbe +</button>
+      <button class="small" data-taste="timer" data-led="timer" title="Ausschalt-Timer: jeder Klick die nächste Stufe – 15, 30, 60, 90 Min., 2, 3 Std., dann aus">⏲ Aus-Timer</button>
+      <span class="trenn"></span>
+      <button class="small" data-taste="videothek" title="Zum VHS-Regal (v)">📼 Videothek</button>
+      <button class="small" data-taste="video" data-led="video" title="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer">VHS-Vorspann</button>
+      <button class="small" data-taste="speichern" data-led="speichern" title="Laufende Sendung speichern (Link, Titel, Stelle)">💾 Speichern</button>
+      <button class="small" data-taste="laden" title="Zum Kassettenstapel: gespeicherte Sendung laden oder löschen (l)">Kassetten</button>
+      <span class="trenn"></span>
+      <button class="small" data-taste="ki" data-led="ki" title="KI (lokales Sprachmodell) zuschalten / abschalten">KI</button>
+      <button class="small" data-taste="linear" data-led="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter; aus = zurück an der Stelle, an der man war">LINEAR</button>
+      <button class="small" data-taste="programm" data-led="programm" title="Programm komplett neu zusammenstellen (die laufende Sendung läuft zu Ende)">PROGRAMM</button>
+      <button class="small" data-taste="fb" title="Handy als Fernbedienung koppeln (QR-Code)">📱 Fernbedienung</button>
     </div>
     <div id="why">
       <span>Was passt nicht?</span>
@@ -786,6 +856,10 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
     <p class="s" id="fb-rest"></p>
     <button id="btn-fb-zu">Schließen</button>
   </div>
+</div>
+<div id="fenster" role="dialog" aria-modal="true" aria-labelledby="fenster-titel">
+  <div class="rahmen"><div class="kopf"><span id="fenster-titel"></span><button class="small" id="fenster-zu" title="Schließen (Esc)">✕ Schließen</button></div>
+    <div id="fenster-inhalt"></div></div>
 </div>
 <div id="umwidmung" role="dialog" aria-label="Sender umwidmen">
   <p id="uw-text"></p>
@@ -1126,6 +1200,7 @@ function tastenBeschriftungEinpassen() {
 }
 function fernseher(an) {
   if (!an) { videothek(false); kassetten(false); }
+  if (an) fensterZu();
   document.body.classList.toggle("tv-modus", an);
   if (an) requestAnimationFrame(() => { tvEinpassen(); tastenBeschriftungEinpassen(); });
   $("btn-tv").classList.toggle("on", an);
@@ -1484,11 +1559,19 @@ async function programmNeu() {
 }
 // Leuchtdioden am Gerät spiegeln den Zustand der Knöpfe
 const TIMER = { ende: null };            // Ausschalt-Timer (unten), hier schon für die Leuchtdioden
+$("ctrl2").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-taste]")?.dataset.taste;
+  if (!k) return;
+  if (k === "timer") { timerWeiter(); return; }
+  if (k === "fb") { fbKoppeln(); return; }
+  pultAktion(k);
+});
 function pultLeds() {
   const an = { power: powered, up: $("btn-up").classList.contains("on"), down: $("btn-down").classList.contains("on"),
     merken: $("btn-star").classList.contains("on"), antenne: ANT.an, roehre: document.body.classList.contains("roehre"),
     video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, timer: !!TIMER.ende, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
   document.querySelectorAll("#tv-pult [data-led]").forEach((l) => l.classList.toggle("an", !!an[l.dataset.led]));
+  document.querySelectorAll("#ctrl2 [data-led]").forEach((b) => b.classList.toggle("on", !!an[b.dataset.led]));
   // Fernbedienung (Handy) zeigt dieselben Leuchtdioden: Änderungen sofort melden
   const leds = Object.keys(an).filter((k) => an[k]).sort().join(",");
   const sig = leds + "|" + document.body.classList.contains("tv-modus");
@@ -1562,6 +1645,7 @@ function ausschalten(grund) {
   if (c && pos() != null) logEvent("abort", { position: pos(), duration: dur(), payload: { reason: grund } });
   powered = false; playerReady = false; loadedId = null;
   clearInterval(heartbeat); clearInterval(waitTimer); clearTimeout(liveTimer);
+  $("osd-suche").classList.remove("an");
   if (RAUSCH.an) {                       // noch beim Einschalten: Rauschen sofort weg
     RAUSCH.an = false; cancelAnimationFrame(RAUSCH.raf); rauschenTonAus(0.1);
     RAUSCH.blende?.cancel(); $("einschalt-rauschen").classList.remove("an");
@@ -1664,7 +1748,7 @@ async function wunschMerken(text) {
     VT.wuensche = r.wuensche || VT.wuensche;
     if (r.gemerkt && r.neu) toast(`Gemerkt: „${t}“ – wird beim nächsten Suchlauf auf YouTube gesucht (nur ganze Filme auf Deutsch).`);
     if (VT.suche.trim() === t && !VT.filme.length) {
-      const el = document.querySelector(".regal-leer");
+      const el = document.querySelector(".regal-leer, .regal-leer-text");
       if (el) el.innerHTML = leerText();
     }
   } catch (e) {}
@@ -1705,13 +1789,17 @@ function genreFiltern(g) {
   regalSeite(1);
   toast(VT.nurGenre ? `Videothek: nur ${VT.nurGenre} (${VT.filme.length})` : "Videothek: alle Genres");
 }
-$("regale").addEventListener("input", (e) => { if (e.target.id === "vt-suche") sucheSetzen(e.target.value); });
-$("regale").addEventListener("keydown", (e) => {
+function regalEingabe(e) { if (e.target.id === "vt-suche") sucheSetzen(e.target.value); }
+$("regale").addEventListener("input", regalEingabe);
+$("fenster-inhalt").addEventListener("input", (e) => { if (FE.art === "videothek") regalEingabe(e); });
+$("fenster-inhalt").addEventListener("keydown", (e) => { if (FE.art === "videothek") regalTaste(e); });
+$("regale").addEventListener("keydown", regalTaste);
+function regalTaste(e) {
   if (e.target.id !== "vt-suche") return;
   e.stopPropagation();
   if (e.key === "Escape") { if (e.target.value) sucheSetzen("", true); else e.target.blur(); }
   if (e.key === "Enter") { if (!VT.filme.length && !VT.nurGenre) wunschMerken(e.target.value); e.target.blur(); }
-});
+}
 function sortierungWaehlen(nach) {
   VT.absteigend = nach === VT.sortierung ? !VT.absteigend : false;
   VT.sortierung = nach;
@@ -1729,22 +1817,65 @@ function videoVorspann(an) {
   toast(an ? "Video: Vor dem Film laufen VHS-Vorspann und zwei Trailer." : "Video: Film startet direkt.");
 }
 function regalSeite(n) {
+  if (FE.art === "videothek") { if (n === 0) fensterZu(); return; }    // im Fenster: 0 = schließen, sonst nichts zu blättern
   const max = Math.max(1, Math.ceil(VT.filme.length / REGAL_PLAETZE));
   VT.seite = Math.max(0, Math.min(max, n));
   if (VT.seite) KS.seite = 0;
   $("tv-band").style.setProperty("--seite", VT.seite);
 }
+// Normale Ansicht: Videothek und Kassetten öffnen sich in einem Fenster (nur Cover bzw. Etiketten, ohne Regalbild)
+var FE = { art: null };      // var: fernseher() kann schon beim Laden (vor dieser Zeile) fensterZu() rufen
+function fensterAuf(art, titel) {
+  FE.art = art;
+  $("fenster-titel").textContent = titel;
+  $("fenster").classList.add("an");
+}
+function fensterZu() {
+  if (!FE || !FE.art) return;
+  clearTimeout(KS.zurueck);
+  FE.art = null;
+  $("fenster").classList.remove("an");
+  $("fenster-inhalt").innerHTML = "";
+}
+$("fenster-zu").onclick = fensterZu;
+$("fenster").addEventListener("click", (e) => { if (e.target.id === "fenster") fensterZu(); });
+document.addEventListener("keydown", (e) => {
+  if (!FE.art || e.key !== "Escape" || (e.target.id === "vt-suche" && e.target.value)) return;
+  e.stopPropagation(); fensterZu();
+}, true);
 async function videothek(an) {
-  if (!an) { if (VT.seite) regalSeite(0); return; }
-  if (!document.body.classList.contains("tv-modus")) fernseher(true);      // Regal gibt es nur am Fernseher
+  if (!an) { if (FE.art === "videothek") fensterZu(); if (VT.seite) regalSeite(0); return; }
+  const imFenster = !document.body.classList.contains("tv-modus");       // Regal mit Bild gibt es nur am Fernseher
   if (KS.seite) { clearTimeout(KS.zurueck); menueZu(); KS.seite = 0; }
+  fensterZu();
+  if (imFenster) { $("regale").innerHTML = ""; fensterAuf("videothek", "VIDEOTHEK"); }
   try { const v = await api("/api/videothek"); VT.alle = v.filme || []; VT.wuensche = v.wuensche || []; } catch (e) { VT.alle = []; }
   if (VT.nurGenre && !VT.alle.some((f) => f.genre === VT.nurGenre)) VT.nurGenre = null;
   regalSortieren();
   regaleBauen();
   regalSeite(1);
 }
+function filmName(f) {
+  return esc(f.titel) + (f.jahr ? ` (${f.jahr})` : "") + (f.genre ? ` · ${esc(f.genre)}` : "") +
+    (f.folgen ? ` · ${f.folgen} Folgen (${f.folgen_nr[0]}–${f.folgen_nr[f.folgen_nr.length - 1]}), laufen nacheinander` : "") +
+    (f.regie ? ` · Regie: ${esc(f.regie)}` : "") + (f.darsteller ? ` · mit ${esc(f.darsteller.split(", ").slice(0, 3).join(", "))}` : "") +
+    (f.imdb != null ? ` · IMDb ${zahlDe(f.imdb.toFixed(1))}/10 (${stimmenDe(f.imdb_stimmen)} Stimmen)` : "") +
+    (f.tmdb != null && f.tmdb_stimmen ? ` · TMDB ${zahlDe(f.tmdb.toFixed(1))}/10 (${stimmenDe(f.tmdb_stimmen)} Stimmen)` : "");
+}
+function fensterRegal() {
+  const karten = VT.filme.map((f) => {
+    const name = filmName(f), farbe = GENRE_FARBE[f.genre];
+    const kaestchen = farbe ? `<span class="genre" style="--gf:${farbe}"></span>` : "";
+    return f.cover
+      ? `<button class="vhs" data-film="${esc(f.id)}" aria-label="${name}" title="${name}">${kaestchen}<img src="${esc(f.cover)}" alt="" loading="lazy">${imdbMarke(f)}</button>`
+      : `<button class="vhs ohne" data-film="${esc(f.id)}" aria-label="${name}" title="${name}" style="--g:${farbe || "#b3261e"}">` +
+        `${kaestchen}${f.bild ? `<img src="${esc(f.bild)}" alt="" loading="lazy">` : ""}<span class="name">${esc(f.titel)}</span>${imdbMarke(f)}</button>`;
+  }).join("");
+  $("fenster-inhalt").innerHTML = `<div class="leiste">${suchFeld()}${sortierLeiste()}${genreLegende()}</div>` +
+    (VT.filme.length ? `<div class="vhs-raster">${karten}</div>` : `<div class="fenster-leer regal-leer-text">${leerText()}</div>`);
+}
 function regaleBauen() {
+  if (FE.art === "videothek") return fensterRegal();
   const n = Math.max(1, Math.ceil(VT.filme.length / REGAL_PLAETZE));
   $("regale").style.setProperty("--regale", n);
   let html = "";
@@ -1757,11 +1888,7 @@ function regaleBauen() {
         const f = teil[i];
         if (!f) continue;
         const lage = `left:${(x0 + k * schritt) / 14.08}%;top:${y0 / 7.68}%;width:${(schritt - 4) / 14.08}%;height:${(y1 - y0) / 7.68}%`;
-        const name = esc(f.titel) + (f.jahr ? ` (${f.jahr})` : "") + (f.genre ? ` · ${esc(f.genre)}` : "") +
-          (f.folgen ? ` · ${f.folgen} Folgen (${f.folgen_nr[0]}–${f.folgen_nr[f.folgen_nr.length - 1]}), laufen nacheinander` : "") +
-          (f.regie ? ` · Regie: ${esc(f.regie)}` : "") + (f.darsteller ? ` · mit ${esc(f.darsteller.split(", ").slice(0, 3).join(", "))}` : "") +
-          (f.imdb != null ? ` · IMDb ${zahlDe(f.imdb.toFixed(1))}/10 (${stimmenDe(f.imdb_stimmen)} Stimmen)` : "") +
-          (f.tmdb != null && f.tmdb_stimmen ? ` · TMDB ${zahlDe(f.tmdb.toFixed(1))}/10 (${stimmenDe(f.tmdb_stimmen)} Stimmen)` : "");
+        const name = filmName(f);
         const farbe = GENRE_FARBE[f.genre];
         const kaestchen = farbe ? `<span class="genre" style="--gf:${farbe}"></span>` : "";
         faecher += f.cover
@@ -1806,7 +1933,9 @@ function sortierLeiste() {
     knopf("genre", "Genre") + knopf("titel", "Titel") + knopf("jahr", "Jahr") + knopf("regie", "Regie") +
     knopf("bewertung", "Bewertung") + `</div>`;
 }
-$("regale").addEventListener("click", async (e) => {
+$("fenster-inhalt").addEventListener("click", (e) => { if (FE.art === "videothek") regalKlick(e); });
+$("regale").addEventListener("click", regalKlick);
+async function regalKlick(e) {
   const sort = e.target.closest("[data-sortieren]");
   if (sort) return sortierungWaehlen(sort.dataset.sortieren);
   const gen = e.target.closest("[data-genre]");
@@ -1825,7 +1954,7 @@ $("regale").addEventListener("click", async (e) => {
     renderProgram();
     if (playerReady) playCurrent();
   } catch (err) { toast(err.message); }
-});
+}
 $("btn-info").onclick = () => info();
 $("btn-vollbild").onclick = vollbild;
 $("prog").addEventListener("click", async (e) => {
@@ -1899,6 +2028,7 @@ function rauschenStart() {
   const cv = $("einschalt-rauschen");
   RAUSCH.an = true;
   testbild(null);
+  $("osd-suche").classList.add("an");
   clearTimeout(TB.timer); TB.timer = setTimeout(testbildPruefen, 20000);
   RAUSCH.blende?.cancel();
   cv.classList.add("an");
@@ -1936,7 +2066,7 @@ const TB = { timer: null, schluessel: null };
 function testbild(titel, zeile = "") {
   const el = $("testbild");
   el.classList.toggle("an", !!titel);
-  if (titel) { $("tb-titel").textContent = titel; $("tb-zeile").textContent = zeile; }
+  if (titel) { $("tb-titel").textContent = titel; $("tb-zeile").textContent = zeile; $("osd-suche").classList.remove("an"); }
   else clearTimeout(TB.timer);
 }
 function testbildPruefen() {
@@ -1950,6 +2080,7 @@ function testbildPruefen() {
 }
 function rauschenEnde() {
   testbild(null);
+  $("osd-suche").classList.remove("an");
   if (!RAUSCH.an) return;
   RAUSCH.an = false;
   const cv = $("einschalt-rauschen");
@@ -2398,6 +2529,11 @@ async function speichern() {
     const p = r.eintrag?.position_s;
     toast(`Gespeichert: ${c.title}` + (p >= 30 ? ` (Stelle ${fmtDur(p)})` : ""));
     if (r.eintrag && document.body.classList.contains("tv-modus")) aufKassetteSchreiben(r.eintrag, !schonDa);
+    else if (r.eintrag) {                // normale Ansicht: Fenster mit den Kassetten, der Titel wird aufs Etikett geschrieben
+      fensterZu(); fensterAuf("kassetten", "GESPEICHERT"); fensterKassetten(r.eintrag.fach, !schonDa);
+      document.querySelector("#fenster-inhalt .kassette-karte.schreibt, #fenster-inhalt .kassette-karte.neu")?.scrollIntoView({ block: "nearest" });
+      KS.zurueck = setTimeout(fensterZu, !schonDa ? 5000 : 3000);
+    }
   } catch (e) { toast(e.message); }
 }
 $("gs-liste").addEventListener("click", async (e) => {
@@ -2478,11 +2614,60 @@ function stapelSeite(n) {
   $("tv-band").style.setProperty("--seite", -KS.seite);
 }
 function kassetten(an) {
-  if (!an) { if (KS.seite) stapelSeite(0); return; }
-  if (!document.body.classList.contains("tv-modus")) fernseher(true);
+  if (!an) { if (FE.art === "kassetten") fensterZu(); if (KS.seite) stapelSeite(0); return; }
+  if (!document.body.classList.contains("tv-modus")) {               // normale Ansicht: Fenster nur mit den Etiketten
+    fensterZu(); fensterAuf("kassetten", "GESPEICHERT"); fensterKassetten(); return;
+  }
   stapelBauen();
   stapelSeite(1);
 }
+function fensterKassetten(schreibFach = null, neu = false) {
+  const liste = GS.liste.slice().sort((a, b) => a.fach - b.fach);
+  $("fenster-inhalt").innerHTML = liste.length ? `<div class="kassetten-raster">` + liste.map((e) => {
+    const stelle = e.position_s >= 30 ? `gespeichert bei ${fmtDur(e.position_s)}` : "von vorn";
+    const art = e.fach === schreibFach ? (neu ? " schreibt" : " neu") : "";
+    const dauer = Math.min(3.2, 0.9 + e.titel.length * 0.035).toFixed(2);
+    return `<div class="kassette-zeile"><button class="kassette-karte${art}" data-fk="${e.id}" title="${esc(e.titel)}" ` +
+      `style="--dauer:${dauer}s"><span class="schrift">${esc(e.titel)}</span><small>${stelle}</small></button></div>`;
+  }).join("") + `</div>` : `<div class="fenster-leer">Noch nichts gespeichert. SPEICHERN legt die laufende Sendung hier ab.</div>`;
+}
+$("fenster-inhalt").addEventListener("click", async (e) => {
+  if (FE.art !== "kassetten") return;
+  clearTimeout(KS.zurueck);
+  const knopf = e.target.closest("[data-fks]");
+  if (knopf) {
+    const eintrag = GS.liste.find((x) => x.id === +knopf.dataset.id);
+    if (!eintrag) return;
+    if (knopf.dataset.fks === "weg") {
+      if (!knopf.classList.contains("sicher")) { knopf.classList.add("sicher"); knopf.textContent = "WIRKLICH LÖSCHEN?"; return; }
+      try { gsZeigen((await api("/api/gespeichert/loeschen", { id: eintrag.id })).liste); toast(`Gelöscht: ${eintrag.titel}`); }
+      catch (err) { toast(err.message); }
+      return fensterKassetten();
+    }
+    const body = { video_id: eintrag.video_id, ab_stelle: knopf.dataset.fks === "ab" };
+    fensterZu();
+    if (!powered) { GS.wartet = body; $("btn-power").click(); return; }
+    if (program.current) logEvent("umschalten", { position: pos(), duration: dur(), payload: { von: program.sender_aktiv || null, nach: "gespeichert" } });
+    try { program = await api("/api/gespeichert/abspielen", body); renderProgram(); if (playerReady) playCurrent(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const k = e.target.closest("[data-fk]");
+  const offen = document.querySelector("#fenster-inhalt .kassette-karte.offen");
+  document.querySelector("#fenster-inhalt .menue")?.remove();
+  offen?.classList.remove("offen");
+  if (!k || k === offen) return;
+  const eintrag = GS.liste.find((x) => x.id === +k.dataset.fk);
+  if (!eintrag) return;
+  k.classList.add("offen");
+  const stelle = eintrag.position_s >= 30 ? fmtDur(eintrag.position_s) : null;
+  const m = document.createElement("div");
+  m.className = "menue";
+  m.innerHTML = `<button class="small" data-fks="vorn" data-id="${eintrag.id}">▶ LADEN</button>` +
+    (stelle ? `<button class="small" data-fks="ab" data-id="${eintrag.id}">▶ AB ${stelle}</button>` : "") +
+    `<button class="small" data-fks="weg" data-id="${eintrag.id}">✕ LÖSCHEN</button>`;
+  k.parentElement.appendChild(m);
+});
 // Nach SPEICHERN: Gerät rutscht zur Seite, der Titel wird von Hand auf die (erste freie) Kassette geschrieben,
 // danach rutscht das Gerät zurück
 function aufKassetteSchreiben(eintrag, neu) {
