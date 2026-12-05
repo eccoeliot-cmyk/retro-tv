@@ -90,8 +90,14 @@ class Fetcher:
                 self.state["last_action"] = "wartet auf API-Schlüssel"
                 return
             expire_news()
+            vorher = self._eligible_count()
             self._urgent_favorites()
+            if self._eligible_count() > vorher:          # neue Stichwörter: sofort ins Programm
+                self._anpassen("neue Treffer zu deinen Stichwörtern")
+            vorher = self._eligible_count()
             self._history_channels()
+            if self._eligible_count() > vorher:          # Verlauf: Kanal für Kanal – höchstens alle 10 Minuten
+                self._anpassen("neue Videos aus Kanälen deines Verlaufs", abstand_min=10)
             self._refresh_feeds()
             self._eilmeldungen()
             self._videothek()
@@ -124,6 +130,17 @@ class Fetcher:
         neu = themenwuchs.pruefen()
         if neu:
             self.state["last_action"] = f"Neues Thema entdeckt: {neu['label']}"
+            self._anpassen(f"neues Thema {neu['label']}")
+
+    def _anpassen(self, grund: str, abstand_min: float = 0) -> None:
+        """Neue Stichwörter, eingefügter Verlauf oder ein neues Thema haben Videos gebracht: das Programm gleich
+        anpassen, statt zu warten, bis es von selbst ausläuft. Laufende und nächste Sendung bleiben stehen."""
+        if time.time() - getattr(self, "_angepasst", 0.0) < abstand_min * 60:
+            return
+        self._angepasst = time.time()
+        from . import planner
+        planner.replan()
+        print(f"Programm angepasst: {grund}")
 
     # -- Bestand
     @staticmethod

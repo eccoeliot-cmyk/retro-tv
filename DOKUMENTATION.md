@@ -59,6 +59,7 @@ Nachrichten veralten nach 5 Tagen, und das Archiv wird alle 14 Tage auf Verfügb
 - **Sättigung** je Thema: steigt beim Schauen und halbiert sich nach etwa 30 Stunden.
 - **Machart**: bevorzugte Formate werden gelernt. Ein früher Abbruch zählt eher gegen Einstieg und Machart als gegen das Thema, „zu lang“ verkürzt die passenden Längen, und erneut Angesehenes zählt stark.
 
+- **Programm passt sich sofort an:** Neue Notizzettel-Stichwörter, ein eingefügter Verlauf oder ein geändertes Interesse planen die Vorschau gleich neu. Bringt die Suche danach passende Videos (Stichwörter: sofort gesucht; Verlauf: Kanal für Kanal nachgeschlagen) oder entsteht ein neues Thema, passt der Hintergrunddienst das Programm noch einmal an – bei Stichwörtern sofort, beim Verlauf höchstens alle 10 Minuten. Laufende und nächste Sendung bleiben stehen.
 - **Neue Themen von selbst** (`tv/themenwuchs.py`, alle 6 Stunden): Schaust du abseits deiner Themen wiederholt etwas gern (zu Ende, überwiegend oder 👍) – mindestens drei Videos von mindestens zwei Kanälen, kaum Abgelehntes dazu –, wird daraus ein neues Interesse. Vorlage ist zuerst der Themenkatalog, dann das Entdeckungsfeld, über das die Videos kamen, sonst ein wiederkehrendes Titelwort; mit KI bekommt es einen besseren Namen und mehr Stichwörter. Höchstens ein neues Thema pro Tag, Startgewicht 0,6, danach lernt es wie jedes andere. In „Interessen“ steht es als „von selbst entdeckt“; mit „aus“ abgeschaltet bleibt es aus. Probe: `python proben/t_gewohnheiten.py`.
 
 ### Fernbedienung

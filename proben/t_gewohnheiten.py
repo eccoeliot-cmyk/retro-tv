@@ -198,6 +198,35 @@ try:
                st == 200 and any(i["id"] == "origami" and i["auto"] for i in d["interests"]))
     finally:
         srv.shutdown()
+
+    print("5. Programm passt sich an neue Stichwörter und Verlauf an")
+    from tv import fetcher as fm, youtube as ytm
+    f = fm.Fetcher()
+    angepasst = []
+    planner.replan = lambda keep_next=True: angepasst.append(1)
+    ytm.has_key = lambda: True
+    for name in ("_refresh_feeds", "_eilmeldungen", "_videothek", "_themen_nachschub", "_search_next",
+                 "_recheck_archive", "_neue_themen"):
+        setattr(f, name, lambda *a, **k: None)
+    fm.expire_news = lambda: None
+    f._history_channels = lambda: None
+    f._urgent_favorites = lambda: video("Treffer zum neuen Stichwort", "kanal_neu")
+    f.run_once()
+    pruefe("neues Stichwort bringt Videos: Programm sofort angepasst", len(angepasst) == 1)
+    f._urgent_favorites = lambda: None
+    f.run_once()
+    pruefe("ohne neue Videos keine Anpassung", len(angepasst) == 1)
+    f._angepasst = 0.0
+    f._history_channels = lambda: video("Video aus einem Kanal des Verlaufs", "kanal_verlauf")
+    f.run_once(); f.run_once()
+    pruefe("Verlauf: höchstens alle 10 Minuten angepasst", len(angepasst) == 2)
+    f._history_channels = lambda: None
+    del f._neue_themen
+    f._themen_geprueft = 0.0
+    themenwuchs.pruefen = lambda: {"label": "Probe", "id": "probe"}
+    f._angepasst = 0.0
+    f.run_once()
+    pruefe("neues Thema: Programm angepasst", len(angepasst) == 3)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

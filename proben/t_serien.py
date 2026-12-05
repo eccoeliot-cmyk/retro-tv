@@ -314,6 +314,9 @@ try:
     import types
     from tv import youtube as ytm
     with db.tx() as c:
+        # Kontingent des heutigen Tages nur in der Kopie leeren: Ab 8000 Einheiten (Suche) bzw. 600 (Kanallisten)
+        # sucht die Serienplanung bewusst nicht mehr – sonst hinge die Probe davon ab, wie viel heute schon lief
+        c.execute("DELETE FROM quota_log WHERE quota_day=?", (ytm.quota_day(),))
         c.execute("DELETE FROM serien_stand")
         c.execute("INSERT OR REPLACE INTO serien_vorschlaege (schluessel, name, jahrzehnt, kategorien, laenge) VALUES "
                   "('probesoap', 'Probesoap', 1990, '[\"Seifenoper\"]', 999999999)")
@@ -328,7 +331,8 @@ try:
     pruefe("bekannteste deutsche Serie zuerst, Seifenopern nicht", such and such["vorschlag"] == "probeheimat")
     vor = lambda m: (db.now() - timedelta(minutes=m)).isoformat(timespec="seconds")
     with db.tx() as c:
-        c.execute("DELETE FROM serien_suchen WHERE ts >= ?", (vor(60),))     # nur in der Kopie: echte jüngere Suchen weg
+        c.execute("DELETE FROM serien_suchen WHERE ts >= ?", (vor(24 * 60),))   # nur in der Kopie: echte Suchen
+                                                                               # des Tages weg (Grenze 20 am Tag)
         c.execute("INSERT INTO serien_suchen (ts, sender, query, treffer, neu) VALUES (?, 'haupt', 'leer', 0, 0)", (vor(16),))
     pruefe("nach einer erfolglosen Suche geht es nach 15 Minuten weiter", serien._faellig())
     with db.tx() as c:
