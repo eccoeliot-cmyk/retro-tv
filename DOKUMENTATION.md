@@ -227,11 +227,11 @@ Die Taste **KI** am Gerät schaltet das Modell (Qwen über LM Studio/Ollama) gan
 **1. Eingebauter Wortabgleich (immer da, nichts zu installieren).** Verstehen weder die festen Regeln noch ein Modell einen Regie-Wunsch, gleicht der Sender die Wörter unscharf mit den Stichwörtern der Interessen ab – auch mit Tippfehlern („Raumfart“) und Wortstämmen („Schlagzeuger“ → Musik). Wörter, die nirgends als Stichwort stehen, sucht er im Archiv: Haben die Videos mit diesem Wort im Titel überwiegend dasselbe Thema („Pyramiden“ → Antike), nimmt er das. „nicht/kein/nervt/genug“ sperrt, „weniger/seltener“ dämpft, sonst mehr davon; „für 2 Stunden“ gilt weiter. Er versteht keine Satzlogik, nur *worum* und *mehr/weniger/keins*. Quelle in der Antwort: „Ersatz (Wortabgleich ohne Modell)“.
 
 **2. Mini-KI (optional, Einstellungen → Mini-KI).** Ein kleines Qwen (`qwen2.5:1.5b`, ~1 GB) über Ollama springt ein, wenn LM Studio nicht läuft. Wählbar:
-- **CPU** (Standard): braucht keinen Grafikspeicher, nur Arbeitsspeicher; langsamer (einige Sekunden pro Wunsch). Nur für Regie-Wünsche, keine Dauer-Analyse im Hintergrund. Ollama gibt den Speicher 10 Minuten nach der letzten Anfrage wieder frei.
+- **CPU** (empfohlen, wenn KI gewünscht): braucht keinen Grafikspeicher, nur Arbeitsspeicher; langsamer (einige Sekunden pro Wunsch). Nur für Regie-Wünsche, keine Dauer-Analyse im Hintergrund. Ollama gibt den Speicher 10 Minuten nach der letzten Anfrage wieder frei.
 - **Grafikkarte**: nur wenn du das ausdrücklich wählst – nicht jeder hat genug Grafikspeicher oder will ihn für den Sender hergeben. Die Einstellungen zeigen dazu den freien Grafikspeicher (NVIDIA, über `nvidia-smi`) als Entscheidungshilfe; unter 2 GB frei wird die CPU empfohlen.
-- **aus**: nur Regeln und Wortabgleich.
+- **aus** (Standard): nur Regeln und Wortabgleich.
 
-Ollama selbst installierst du von ollama.com (die App lädt keine Programme). Ist Ollama da, aber noch keine Mini-KI, erscheint der Knopf **Mini-KI laden** – er lädt das Modell erst nach Rückfrage über Ollama herunter, nie von selbst. Konfiguration: `llm_mini` (`cpu`/`gpu`/`aus`), optional `llm_cpu_modell` für ein anderes kleines Modell (höchstens 5 GB).
+Ollama bietet der Installer freiwillig mit an (über winget); sonst installierst du es selbst von ollama.com – die App selbst lädt keine Programme. Ist Ollama da, aber noch keine Mini-KI, erscheint der Knopf **Mini-KI laden** – er lädt das Modell erst nach Rückfrage über Ollama herunter, nie von selbst. Konfiguration: `llm_mini` (`cpu`/`gpu`/`aus`), optional `llm_cpu_modell` für ein anderes kleines Modell (höchstens 5 GB).
 
 
 ## Ausschalt-Timer

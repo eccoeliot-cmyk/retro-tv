@@ -1,4 +1,4 @@
-// Fernbedienung für „Mein Fernsehen“ – läuft im Handy-Browser (vom Sender ausgeliefert) und in der Android-App.
+// Fernbedienung für „Mein Fernsehen“ – läuft im Handy-Browser (vom Sender ausgeliefert).
 // Kopplung: QR-Code (Adresse + Code) oder 4-stelliger Code über die Zifferntasten; danach ein Geräte-Token.
 "use strict";
 
@@ -133,7 +133,7 @@ async function senden(pfad, daten, wartezeit = 6000) {
   const ab = new AbortController();
   const t = setTimeout(() => ab.abort(), wartezeit);
   try {
-    // text/plain: keine CORS-Vorabanfrage nötig (die App lädt ihre Seite lokal)
+    // gleiche Herkunft wie der Fernbedienungs-Server; der prüft den Origin
     const r = await fetch(FB.basis + pfad, { method: "POST", headers: { "Content-Type": "text/plain" },
       body: JSON.stringify(daten), signal: ab.signal });
     const d = await r.json().catch(() => ({}));
@@ -229,7 +229,7 @@ function kopplungTaste(k) {
 
 async function koppeln(code) {
   try {
-    if (!FB.basis) return adresseStarten();        // die App kennt den Fernseher noch nicht
+    if (!FB.basis) return adresseStarten();        // Seite kennt den Fernseher noch nicht
     lcd("KOPPLE …", FB.basis.replace(/^https?:\/\//, ""), "");
     const r = await senden("/fb/api/koppeln", { code, name: geraeteName() });
     FB.token = r.token;

@@ -105,11 +105,29 @@ def make_ansage(item: dict, summary: str | None) -> str | None:
     return text[:240] or None
 
 
+_KLAMMER_ECKIG = re.compile(r"\s*[\[【][^\]】]*[\]】]")
+_KLAMMER_TECHNIK = re.compile(
+    r"\s*\((?=[^)]*(?:official|offiziell|video|audio|lyric|visuali[sz]er|4k|8k|uhd|\bhd\b|1080|720|remaster|full|"
+    r"explicit|clean|m/v|\bmv\b))[^)]*\)", re.I)
+_HASHTAG = re.compile(r"\s*#[\w-]+")
+_SYMBOLE = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿️‍⃣]")
+
+
+def titel_kurz(titel: str | None) -> str:
+    """Titel so, wie eine Ansagerin ihn sagen würde: ohne [4K]-Zusätze, (Official Video), Hashtags, Emojis und
+    angehängten Kanal-/Reihennamen hinter „|“. Bleibt nichts übrig, kommt der Originaltitel zurück."""
+    t = str(titel or "")
+    s = _SYMBOLE.sub("", _HASHTAG.sub("", _KLAMMER_TECHNIK.sub("", _KLAMMER_ECKIG.sub("", t))))
+    teile = [x.strip() for x in s.split("|")]
+    if len(teile) > 1 and len(teile[0]) >= 8:
+        s = teile[0]
+    s = re.sub(r"\s{2,}", " ", s).strip(" -–—|:·,/")
+    return s or t.strip()
+
+
 def template_ansage(item: dict) -> str:
-    mins = int((item.get("duration_s") or 0) / 60)
-    reason = (item.get("reason") or "").split(" · ", 1)
-    why = f" – {reason[1]}" if len(reason) == 2 else ""
-    return f"Gleich: {item['title']} ({item['channel_title']}, {mins} Min.){why}"
+    """Ansage ohne KI: nur der bereinigte Titel (das Banner davor heißt ohnehin „Gleich“)."""
+    return titel_kurz(item.get("title"))
 
 
 # --------------------------------------------------------------------------- Hintergrund

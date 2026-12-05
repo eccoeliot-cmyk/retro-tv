@@ -23,7 +23,7 @@ NAME = "MeinFernsehen"
 PROGRAMM = ["server.py", "README.md", "DOKUMENTATION.md", "sender.json", "sendeschema.json", "entdeckungsfelder.json", "startinteressen.json",
             "themenkatalog.json"]
 ORDNER = ["tv", "static"]
-VERBOTEN = re.compile(r"config\.local\.json$|\.keystore$|\.jks$|signatur\.local\.properties$|\.db$|\.db-wal$|\.db-shm$|\.log$|__pycache__|\.pyc$")
+VERBOTEN = re.compile(r"config\.local\.json$|\.keystore$|\.jks$|signatur\.local\.properties$|\.db$|\.db-wal$|\.db-shm$|\.log$|__pycache__|\.pyc$|\.apk$|\.aab$|fernbedienung\.json$|\.tmp$")
 # Schlüsselmuster: YouTube/Google-API-Schlüssel, JWT-Token (TMDB v4), 32-stellige Hex-Schlüssel in Zuweisungen
 GEHEIM = re.compile(r"AIza[0-9A-Za-z_\-]{35}|eyJ[0-9A-Za-z_\-]{20,}\.eyJ[0-9A-Za-z_\-]{20,}|"
                     r"(?:api_key|apikey|token)\W{1,4}[0-9a-f]{32}\b", re.I)

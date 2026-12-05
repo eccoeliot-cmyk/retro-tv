@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>if (location.pathname === "/fb") location.replace("/fb/" + location.search);   // ohne „/“ fänden Skript und Bild nicht</script>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b1b1b">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -37,7 +37,7 @@
   #lcd .z3 { font-weight: 400; font-size: 19px; opacity: .75; }
   #lcd.aus { color: #4d6b3f; text-shadow: none; }
   /* Sendernamen unter den Zifferntasten */
-  .klein { position: absolute; color: #d8d8d4; font-size: 15px; text-align: center; pointer-events: none;
+  .klein { position: absolute; color: #d8d8d4; font-size: 22px; text-align: center; pointer-events: none;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; line-height: 1; }
   /* Zusatztasten: breit unter der Fernbedienung (bei wenig Platz als Fach hinter MEHR) */
   #zusatz { box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 7px;
@@ -79,7 +79,7 @@
   #modern button svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8;
     stroke-linecap: round; stroke-linejoin: round; }
   #modern .rund { border-radius: 50%; }
-  #modern small { font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: #8d969f; }
+  #modern small { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #8d969f; }
   /* Grundschimmer wie in der Vorlage: links türkis, rechts bernstein, Power rot */
   #modern .tuerkis { box-shadow: 0 4px 10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 3px #1a1d21,
     0 0 9px 2px rgba(70, 215, 230, .28); }
@@ -95,7 +95,7 @@
     padding: 7px 14px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-align: center; }
   #modern .anzeige .z1 { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #7fe3ee; }
   #modern .anzeige .z2 { font-size: 12.5px; color: #b8c0c8; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  #modern .anzeige .z3 { font-size: 10.5px; color: #7d8790; }
+  #modern .anzeige .z3 { font-size: 12px; color: #7d8790; }
   #modern .anzeige.aus .z1 { color: #8d969f; }
   /* Steuerkreuz */
   #modern .kreuz { position: absolute; left: 50px; top: 170px; width: 260px; height: 260px; border-radius: 50%;
@@ -112,7 +112,7 @@
   #modern .ok { left: 82px; top: 82px; width: 96px; height: 96px; border-radius: 50% !important;
     background: radial-gradient(circle at 40% 30%, #4a4f54, #33373b) !important; font-size: 26px; font-weight: 600;
     color: #e8f9fb !important; box-shadow: 0 0 0 2px rgba(120, 225, 235, .55), 0 0 12px 2px rgba(73, 214, 228, .3) !important; }
-  #modern .ok small { font-size: 8px; }
+  #modern .ok small { font-size: 10px; }
   /* Lautstärke / Sender */
   #modern .schiene { width: 74px; height: 206px; border-radius: 37px; background: linear-gradient(#2c3136, #212529); }
   #modern .schiene button { position: absolute; left: 4px; width: 66px; height: 76px; border-radius: 33px; background: transparent;
@@ -133,9 +133,9 @@
   body.mehr #fach { transform: none; }
   #fach .griff { position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: #444a50; }
   #fach .ziffer { width: 88px; height: 50px; border-radius: 16px; font-size: 20px; gap: 1px; }
-  #fach .ziffer small { font-size: 8.5px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fach .ziffer small { font-size: 11px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #fach .fx { width: 66px; height: 50px; border-radius: 16px; font-size: 15px; gap: 2px; }
-  #fach .fx small { font-size: 7.5px; }
+  #fach .fx small { font-size: 10px; }
 </style>
 </head>
 <body class="alt">

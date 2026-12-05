@@ -9,7 +9,7 @@ Anschluss:
 - Ollama:    http://127.0.0.1:11434
 `llm_url` leer = automatisch (erst LM Studio, dann Ollama).
 
-Mini-KI (`llm_mini`: "cpu" = Standard, "gpu" oder "aus"): Läuft kein LM Studio, nimmt der Sender ein kleines Qwen aus
+Mini-KI (`llm_mini`: "aus" = Standard, "cpu" oder "gpu"; der Installer bietet "cpu" freiwillig an): Läuft kein LM Studio, nimmt der Sender ein kleines Qwen aus
 Ollama. Standard ist der Prozessor (num_gpu=0) – langsamer, braucht aber keinen Grafikspeicher. Auf die Grafikkarte
 nur, wenn man das ausdrücklich wählt (nicht jeder hat viel Grafikspeicher oder will ihn für den Sender hergeben).
 Modell: `llm_cpu_modell`, sonst das kleinste Qwen (höchstens CPU_MAX_GB). Auf der CPU nur auf Abruf (Regie-Wünsche),

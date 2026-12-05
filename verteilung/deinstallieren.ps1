@@ -24,7 +24,14 @@ if ($weg -match "^[jJyY]") {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Daten
     Write-Host "Daten gelöscht."
 } else {
-    Write-Host "Daten bleiben erhalten: $Daten"
+    # Eigene Einstellungen (auch die Schlüssel) liegen im Programmordner – zu den Daten retten, damit eine
+    # spätere Neuinstallation sie wieder übernimmt
+    $cfg = Join-Path $Ziel "config.local.json"
+    if (Test-Path $cfg) {
+        New-Item -ItemType Directory -Force -Path $Daten | Out-Null
+        Copy-Item -Force $cfg (Join-Path $Daten "config.local.json")
+    }
+    Write-Host "Daten und Einstellungen bleiben erhalten: $Daten"
 }
 
 # Programmordner zuletzt (dieses Skript liegt darin) – über einen kurzen Nachlauf entfernen

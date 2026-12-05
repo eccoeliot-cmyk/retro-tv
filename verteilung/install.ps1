@@ -39,7 +39,7 @@ if (-not $pythonw) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         $antwort = Read-Host "Python 3.12 jetzt über winget (Microsoft) für diesen Benutzer installieren? [J/n]"
         if ($antwort -eq "" -or $antwort -match "^[jJyY]") {
-            winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements
+            winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements
             $env:Path = [Environment]::GetEnvironmentVariable("Path", "User") + ";" + [Environment]::GetEnvironmentVariable("Path", "Machine")
             $pythonw = Finde-Python
         }
@@ -74,6 +74,12 @@ Write-Host "Installiert nach: $Ziel"
 
 # Freiwillig: kleine KI (nur bei der ersten Installation gefragt; bei Updates bleibt die eigene Einstellung)
 $config = Join-Path $Ziel "config.local.json"
+# Nach einer Deinstallation mit "Daten behalten" liegen die eigenen Einstellungen (Schlüssel) im Datenordner
+$gesichert = Join-Path $env:LOCALAPPDATA "PersonalTV\config.local.json"
+if (-not (Test-Path $config) -and (Test-Path $gesichert)) {
+    Copy-Item -Force $gesichert $config
+    Write-Host "Eigene Einstellungen von der letzten Installation übernommen."
+}
 if (-not (Test-Path $config)) {
     Write-Host ""
     Write-Host "--- Kleine KI (freiwillig) ---" -ForegroundColor Cyan
@@ -89,7 +95,7 @@ if (-not (Test-Path $config)) {
         $ollamaExe = if ($ollama) { $ollama.Source } else { Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe" }
         if (-not (Test-Path $ollamaExe) -and (Get-Command winget -ErrorAction SilentlyContinue)) {
             Write-Host "Ollama wird über winget (Microsoft) installiert ..."
-            winget install -e --id Ollama.Ollama --accept-package-agreements
+            winget install -e --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
         }
         if (Test-Path $ollamaExe) {
             try { Invoke-RestMethod "http://127.0.0.1:11434/api/tags" -TimeoutSec 3 | Out-Null }

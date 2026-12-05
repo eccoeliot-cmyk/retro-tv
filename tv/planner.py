@@ -1027,7 +1027,10 @@ def program_view() -> dict:
     current = items[0] if items and items[0]["status"] == "laeuft" else None
     upcoming = items[1:] if current else items
     if upcoming:
+        upcoming[0]["ansage_vorlage"] = not upcoming[0]["ansage"]
         upcoming[0]["ansage"] = upcoming[0]["ansage"] or analysis.template_ansage(upcoming[0])
+    for r in items:
+        r["titel_kurz"] = analysis.titel_kurz(r["title"])
     ans = analysis.get([r["video_id"] for r in items])
     for r in items:
         a = ans.get(r["video_id"])

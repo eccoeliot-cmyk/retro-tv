@@ -33,7 +33,8 @@ WICHTIG
     Werbung wird nicht umgangen.
   - Schlüssel und Einstellungen liegen nur auf diesem PC (config.local.json im Programmordner),
     Verlauf, Bewertungen und Videothek in %LOCALAPPDATA%\PersonalTV. Nichts davon wird irgendwohin gesendet
-    außer den Suchanfragen an YouTube, Wikidata/Wikipedia und – falls eingetragen – TMDB.
+    außer den Suchanfragen an YouTube, Wikidata/Wikipedia und – falls eingetragen – TMDB; dazu lädt die
+    Videothek die öffentliche IMDb-Bewertungsliste (datasets.imdbws.com).
   - Die App läuft lokal (http://127.0.0.1:8765). Nur die Handy-Fernbedienung (Port 8770) ist im Heimnetz
     erreichbar; sie kann ausschließlich Tasten senden und nur nach Kopplung per QR-Code.
   - Diese Anwendung nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.
@@ -54,4 +55,5 @@ AKTUALISIEREN
 
 DEINSTALLIEREN
   Windows-Einstellungen → Apps → Installierte Apps → „Mein Fernsehen“ → Deinstallieren.
-  Die eigenen Daten bleiben erhalten, außer man wählt beim Deinstallieren ausdrücklich, sie zu löschen.
+  Die eigenen Daten und Einstellungen (samt Schlüsseln) bleiben erhalten, außer man wählt beim Deinstallieren
+  ausdrücklich, sie zu löschen. Eine spätere Neuinstallation übernimmt sie wieder.

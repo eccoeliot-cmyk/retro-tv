@@ -210,6 +210,7 @@
   .tv-modus .tv-pult { display: grid; position: absolute; left: 86.3%; top: 8.2%; width: 11.9%; height: 46.5%;
     grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; column-gap: .5cqw; z-index: 2; }
   .tv-modus .ctrl { display: none; }
+  .tv-modus .chips .chip:not(#c-server):not(#c-zeit) { display: none; }   /* Technik-Zahlen nur in der modernen Ansicht */
   /* Ausschalt-Timer rechts am Gerät: ganz links = aus, sonst 15 min bis 3 Std. */
   /* Lautsprecher (Bildausschnitt x 1198–1392, y 480–724 von 1408×768) */
   .ls-vu, .ls-abdeckung { display: none; }
@@ -436,6 +437,13 @@
   #einschalt-rauschen { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
     pointer-events: none; background: #000; }
   #einschalt-rauschen.an { display: block; }
+  /* Testbild (Farbbalken), wenn nach dem Einschalten kein Bild kommt */
+  #testbild { display: none; position: absolute; inset: 0; z-index: 5; pointer-events: none; align-items: center; justify-content: center;
+    background: linear-gradient(90deg, #bfbfbf 0 14.3%, #bfbf00 0 28.6%, #00bfbf 0 42.9%, #00bf00 0 57.1%, #bf00bf 0 71.4%, #bf0000 0 85.7%, #0000bf 0); }
+  #testbild.an { display: flex; }
+  #testbild .tb-tafel { background: #000; color: #fff; padding: 2.2% 4%; text-align: center; max-width: 80%;
+    font: 600 clamp(13px, 2.2cqw, 30px)/1.3 system-ui, sans-serif; letter-spacing: .06em; }
+  #testbild .tb-tafel span { display: block; margin-top: .4em; font-weight: 400; font-size: .6em; letter-spacing: 0; }
   /* Bildschirmeinblendung wie bei alten Geräten: was die Taste bewirkt, bei Reglern ein Balken */
   .osd { display: none; position: absolute; top: 7%; left: 7%; z-index: 6; pointer-events: none;
     font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a; letter-spacing: .06em;
@@ -501,6 +509,7 @@
       <div id="player"></div>
       <canvas id="antenne-rauschen" width="240" height="180"></canvas>
       <canvas id="einschalt-rauschen" width="200" height="150" aria-hidden="true"></canvas>
+      <div id="testbild" aria-live="polite"><div class="tb-tafel"><b id="tb-titel"></b><span id="tb-zeile"></span></div></div>
       <div class="osd" id="osd" aria-live="polite"><div class="osd-text"></div><div class="osd-balken"></div></div>
       <canvas id="vhs-stoerung" width="240" height="180"></canvas>
       <div class="crt-maske"></div>
@@ -659,7 +668,7 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
   <section class="panel">
     <h2>Fernbedienung (Handy) <button class="small" id="btn-fb-koppeln">Handy koppeln</button></h2>
     <p class="s" style="margin:0">Das Handy muss im selben WLAN sein. „Handy koppeln“ zeigt einen QR-Code und einen 4-stelligen Code:
-      QR-Code mit der Handy-Kamera scannen – oder in der Fernbedienungs-App den Code eingeben.</p>
+      QR-Code mit der Handy-Kamera scannen.</p>
     <div class="row" style="margin-top:8px"><span class="s" id="fb-info"></span>
       <button class="small" id="btn-fb-entkoppeln" style="margin-left:auto">Alle Handys entkoppeln</button></div>
   </section>
@@ -803,18 +812,32 @@ let program = { current: null, upcoming: [], directives: [] };
 const BN = { eil: null, eilDaten: null, eilZeit: 0, ansage: null, timer: null, schlange: [] };
 const DIR_ICON = { boost_topic: "➕", boost_channel: "➕", prefer_format: "➕", dampen_topic: "➖", max_length: "⏱" };
 
+// Titel ohne [4K]-Zusätze, Hashtags und Emojis (bereinigt vom Server)
+const kurz = (it) => (it && (it.titel_kurz || it.title)) || "";
+// Planungsgrund als Rubrik wie in einer Programmzeitschrift (der ausführliche Grund bleibt im Tooltip)
+function rubrik(r) {
+  r = r || "";
+  const wh = r.startsWith("Wiederholung · ") ? "Wiederholung" : "";
+  const g = wh ? r.slice(15) : r;
+  let t = g;
+  if (/^(Brücke|Entdeckung) · /.test(g)) t = "Neu entdeckt";
+  else if (g.startsWith("Anschluss · ")) t = g.slice(12);
+  else if (g.startsWith("Weil dich ")) t = g.slice(10).replace(/ interessiert$/, "");
+  else if (g === "Abwechslung") t = "";
+  return [wh, t].filter(Boolean).join(" · ");
+}
 function renderProgram() {
   const c = program.current;
-  $("now-reason").textContent = c ? c.reason || "" : "";
+  $("now-reason").textContent = c ? rubrik(c.reason) : "";
+  $("now-reason").title = c?.reason || "";
   $("now-reason").className = "reason " + (c ? c.kind : "");
-  $("now-title").textContent = c ? c.title : (powered ? "Programm wird zusammengestellt …" : "Noch kein Programm");
+  $("now-title").textContent = c ? kurz(c) : (powered ? "Programm wird zusammengestellt …" : "Noch kein Programm");
   $("now-meta").textContent = c ? [c.channel_title + (c.channel_kind ? ` (${KINDS[c.channel_kind] || c.channel_kind})` : ""),
     FORMAT[c.format] || c.format, fmtDur(c.duration_s), ...c.topic_labels, c.clickbait >= 0.6 ? "reißerisch" : ""]
     .filter(Boolean).join(" · ") : "";
   $("now-summary").textContent = c?.summary || "";
   const nx = program.upcoming?.[0];
-  $("ansage").textContent = nx?.ansage ? `🎙 ${nx.ansage}` : "";
-  if (nx?.ansage && nx.ansage !== BN.ansage) { BN.ansage = nx.ansage; banner("ansage", "IM ANSCHLUSS", nx.ansage, nx.title); }
+  $("ansage").textContent = nx?.ansage ? `🎙 ${nx.ansage_vorlage ? "Im Anschluss: " : ""}${nx.ansage}` : "";
   $("btn-star").classList.toggle("on", c?.channel_status === "pool");
   $("btn-up").classList.toggle("on", !!c && bewertet[c.id] === "up");
   $("btn-down").classList.toggle("on", !!c && $("why").classList.contains("open"));
@@ -827,8 +850,8 @@ function renderProgram() {
   const items = [c, ...program.upcoming].filter(Boolean);
   $("prog").innerHTML = items.length ? items.map((it, i) =>
     `<li class="${i === 0 && c ? "current" : ""}"><span class="t">${i === 0 && c ? "Jetzt" : fmtTime(it.start)}</span>` +
-    `<div><div class="n" title="${esc(it.title)}">${esc(it.title)}</div>` +
-    `<div class="m"><span class="reason ${it.kind}">${esc(it.reason || "")}</span><br>${esc(it.channel_title)} · ${fmtMin(it.duration_s || 0)}</div></div>` +
+    `<div><div class="n" title="${esc(it.title)}">${esc(kurz(it))}</div>` +
+    `<div class="m"><span class="reason ${it.kind}" title="${esc(it.reason || "")}">${esc(rubrik(it.reason))}</span><br>${esc(it.channel_title)} · ${fmtMin(it.duration_s || 0)}</div></div>` +
     (i === 0 && c ? "" : `<button class="small skip-x" data-skipplan="${it.id}" title="Aus der Vorschau streichen – zählt leicht als „kein Interesse“">✕</button>`) +
     `</li>`
   ).join("") + (program.later || []).map((s) =>
@@ -845,7 +868,7 @@ function renderEil(e) {
   if (e === undefined) return;
   if (!e) BN.eil = null;
   else if (e.titel !== BN.eil) { BN.eil = e.titel; eilBanner(e); }
-  $("eil").innerHTML = e ? `<b>EILMELDUNG</b> ${esc(e.titel)}<div class="s">${e.kanaele.length} Sender berichten seit ${fmtTime(e.seit)}: ` +
+  $("eil").innerHTML = e ? `<b>EILMELDUNG</b> ${esc(e.titel)}<div class="s">${e.kanaele.length} Kanäle berichten seit ${fmtTime(e.seit)}: ` +
     `${esc(e.kanaele.slice(0, 4).join(", "))}${e.kanaele.length > 4 ? " …" : ""}` +
     ` · ${e.eingeplant ? "im Programm" : esc(e.hinweis || "wird eingeplant")}${e.weitere ? ` · ${e.weitere} weitere` : ""}</div>` : "";
 }
@@ -854,7 +877,7 @@ const BN_DAUER_MS = 9000, BN_WIEDERHOLEN_MS = 15 * 60 * 1000;
 function eilBanner(e) {
   BN.eilDaten = e; BN.eilZeit = Date.now();
   if (program.current?.kind === "eilmeldung") return;          // läuft gerade selbst: kein Banner darüber
-  banner("eil", "EILMELDUNG", e.titel, `${e.kanaele.length} Sender berichten seit ${fmtTime(e.seit)}`);
+  banner("eil", "EILMELDUNG", e.titel, `${e.kanaele.length} Kanäle berichten seit ${fmtTime(e.seit)}`);
 }
 function banner(art, marke, titel, zusatz = "") {
   BN.schlange = BN.schlange.filter((b) => b.art !== art);
@@ -965,7 +988,7 @@ function fbAusfuehren(t, befehl = {}) {
 }
 function fbZustand() {
   const aktiv = (program.sender || []).find((s) => s.aktiv);
-  return { an: powered, titel: program.current?.title || null, kanal: aktiv ? `P${aktiv.taste || ""} ${aktiv.name}` : null,
+  return { an: powered, titel: program.current ? kurz(program.current) : null, kanal: aktiv ? `P${aktiv.taste || ""} ${aktiv.name}` : null,
     leds: (FB.leds || "").split(",").filter(Boolean), oldschool: document.body.classList.contains("tv-modus"),
     meldung: FB.meldung && Date.now() - FB.meldung.ts < 60000 ? FB.meldung : null };
 }
@@ -1022,7 +1045,7 @@ function bauchbinde(modus = "start") {
   $("bb-kanal").textContent = [c.channel_title, c.channel_kind ? KINDS[c.channel_kind] || c.channel_kind : ""].filter(Boolean).join(" · ");
   const live = !!c.live_max_s;
   const marken = [live ? ["LIVE", true] : null, KIND_MARKE[c.kind] || null].filter(Boolean);
-  $("bb-titel").innerHTML = marken.map(([t, rot]) => `<span class="bb-marke${rot ? " rot" : ""}">${t}</span>`).join("") + esc(c.title);
+  $("bb-titel").innerHTML = marken.map(([t, rot]) => `<span class="bb-marke${rot ? " rot" : ""}">${t}</span>`).join("") + esc(kurz(c));
   const d = dur(), p = pos();
   const rest = d && p != null ? d - p : null;
   const ende = rest != null && !live ? new Date(Date.now() + rest * 1000) : null;
@@ -1037,7 +1060,7 @@ function bauchbinde(modus = "start") {
     c.block_name || "",
   ].filter(Boolean).join(" · ");
   const nx = program.upcoming?.[0];
-  $("bb-danach").textContent = nx ? `${modus === "ende" ? "Gleich" : "Im Anschluss"}: ${nx.title}` : "";
+  $("bb-danach").textContent = nx ? `${modus === "ende" ? "Gleich" : "Im Anschluss"}: ${kurz(nx)}` : "";
   $("bauchbinde").classList.add("an");
   clearTimeout(bbTimer); clearInterval(bbUhr);
   bbUhr = setInterval(uhr, 1000);
@@ -1070,7 +1093,7 @@ function bauchbindeTakt() {
   if (bbEnde !== c.id && !c.live_max_s && d > 240 && p != null && d - p < 75 && d - p > 20) {
     bbEnde = c.id; bauchbinde("ende");
     const nx = program.upcoming?.[0];
-    if (nx?.ansage) banner("ansage", "GLEICH", nx.ansage, nx.title);
+    if (nx?.ansage && !nx.ansage_vorlage) banner("ansage", "GLEICH", nx.ansage, kurz(nx));   // Vorlage steht schon in der Bauchbinde
   }
   if (BN.eil && BN.eilDaten && Date.now() - BN.eilZeit > BN_WIEDERHOLEN_MS) eilBanner(BN.eilDaten);
 }
@@ -1363,7 +1386,7 @@ $("tv-rahmen").addEventListener("click", (e) => {
 });
 function pultAktion(k) {
   const kiZiel = KI.an && !KI.bereit ? true : !KI.an, warAn = powered;
-  if (k === "power") { if (!powered) $("btn-power").click(); else bauchbinde(); }
+  if (k === "power") { if (!powered) $("btn-power").click(); else ausschalten("taste"); }
   else if (k === "ch+" || k === "ch-") {
     const l = program.sender || [];
     const i = l.findIndex((s) => s.aktiv);
@@ -1380,7 +1403,7 @@ function pultAktion(k) {
   else if (k === "down") $("btn-down").click();
   else if (k === "skip") $("btn-skip").click();
   else if (k === "merken") $("btn-star").click();
-  else if (k === "sperren") $("btn-ban").click();
+  else if (k === "sperren") sperrenTaste();
   else if (k === "antenne") antenne(!ANT.an);
   else if (k === "roehre") roehre(!document.body.classList.contains("roehre"));
   else if (k === "vollbild") vollbild();
@@ -1400,10 +1423,10 @@ function pultAktion(k) {
 function osdTaste(k, kiZiel, warAn) {
   const c = program.current;
   const text = {
-    power: warAn ? "INFO" : "EIN",
+    power: warAn ? "AUS" : "EIN",
     info: document.body.classList.contains("prog-zu") ? "INFO · PROGRAMM ZU" : "INFO · PROGRAMM AUF",
     up: c ? "DAUMEN HOCH" : null, down: c ? "DAUMEN RUNTER · GRUND?" : null, skip: c ? "WEITER ▶▶|" : null,
-    merken: c ? "KANAL MERKEN" : null, sperren: c ? "KANAL SPERREN?" : null,
+    merken: c ? "KANAL MERKEN" : null, sperren: c ? (SP.ts ? "KANAL SPERREN? NOCHMAL DRÜCKEN" : "KANAL GESPERRT") : null,
     antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")),
     vollbild: "VOLLBILD", videothek: "VIDEOTHEK", video: "VHS-VORSPANN " + EIN_AUS(VT.vorspann),
     ki: "KI " + EIN_AUS(kiZiel), speichern: c ? "SPEICHERN" : null, laden: "KASSETTEN",
@@ -1540,7 +1563,9 @@ function ausschalten(grund) {
   $("power").style.display = "";
   $("btn-power").disabled = false;
   const uhrzeit = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  $("power-note").textContent = `Der Ausschalt-Timer hat den Fernseher um ${uhrzeit} Uhr ausgeschaltet.`;
+  $("power-note").textContent = grund === "ausschalttimer"
+    ? `Der Ausschalt-Timer hat den Fernseher um ${uhrzeit} Uhr ausgeschaltet.` : `Ausgeschaltet um ${uhrzeit} Uhr.`;
+  testbild(null);
   pultLeds();
 }
 
@@ -1697,7 +1722,7 @@ function regalSeite(n) {
 }
 async function videothek(an) {
   if (!an) { if (VT.seite) regalSeite(0); return; }
-  if (!document.body.classList.contains("tv-modus")) return;
+  if (!document.body.classList.contains("tv-modus")) fernseher(true);      // Regal gibt es nur am Fernseher
   if (KS.seite) { clearTimeout(KS.zurueck); menueZu(); KS.seite = 0; }
   try { const v = await api("/api/videothek"); VT.alle = v.filme || []; VT.wuensche = v.wuensche || []; } catch (e) { VT.alle = []; }
   if (VT.nurGenre && !VT.alle.some((f) => f.genre === VT.nurGenre)) VT.nurGenre = null;
@@ -1843,9 +1868,13 @@ function loadIframeApi() {
   return new Promise((resolve) => {
     if (window.YT?.Player) return resolve();
     window.onYouTubeIframeAPIReady = resolve;
-    const s = document.createElement("script");
-    s.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(s);
+    const laden = () => {
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => { s.remove(); setTimeout(laden, 15000); };      // kein Internet: Testbild, später neu
+      document.head.appendChild(s);
+    };
+    laden();
   });
 }
 
@@ -1855,6 +1884,8 @@ const RAUSCH = { an: false, raf: null, ctx: null, gain: null, quelle: null, letz
 function rauschenStart() {
   const cv = $("einschalt-rauschen");
   RAUSCH.an = true;
+  testbild(null);
+  clearTimeout(TB.timer); TB.timer = setTimeout(testbildPruefen, 20000);
   RAUSCH.blende?.cancel();
   cv.classList.add("an");
   cancelAnimationFrame(RAUSCH.raf);
@@ -1886,7 +1917,25 @@ function rauschenTonAus(dauer) {
     q.stop(ctx.currentTime + dauer + 0.05);
   } catch (e) {}
 }
+// Kommt nach 20 s Schnee noch kein Bild: Testbild mit kurzem Klartext statt endlosem Rauschen
+const TB = { timer: null, schluessel: null };
+function testbild(titel, zeile = "") {
+  const el = $("testbild");
+  el.classList.toggle("an", !!titel);
+  if (titel) { $("tb-titel").textContent = titel; $("tb-zeile").textContent = zeile; }
+  else clearTimeout(TB.timer);
+}
+function testbildPruefen() {
+  if (!powered || !RAUSCH.an) return testbild(null);
+  if (!window.YT?.Player) testbild("KEIN EMPFANG", "Bitte die Internetverbindung prüfen – es geht von selbst weiter.");
+  else if (!program.current && TB.schluessel === false) testbild("SENDER NICHT EINGERICHTET", "YouTube-Schlüssel unter Einstellungen eintragen.");
+  else if (!program.current) testbild("BITTE WARTEN", "Das Programm wird zusammengestellt – beim ersten Start dauert das ein paar Minuten.");
+  else testbild("KEIN EMPFANG", "Die Sendung kommt nicht an – bitte die Internetverbindung prüfen.");
+  rauschenTonAus(1.5);
+  TB.timer = setTimeout(testbildPruefen, 5000);
+}
 function rauschenEnde() {
+  testbild(null);
   if (!RAUSCH.an) return;
   RAUSCH.an = false;
   const cv = $("einschalt-rauschen");
@@ -2020,7 +2069,7 @@ function onStateChange(ev) {
 const YT_ERRORS = { 2: "ungültige Video-ID", 5: "Player-Fehler", 100: "Video nicht gefunden", 101: "nicht einbettbar", 150: "nicht einbettbar", 153: "fehlender Referrer" };
 function onError(ev) {
   logEvent("error", { payload: { code: ev.data, text: YT_ERRORS[ev.data] || "unbekannt" } });
-  toast(`Sendung fällt aus (${YT_ERRORS[ev.data] || "Fehler " + ev.data}) – es geht weiter.`);
+  osd("BILDSTÖRUNG");                     // Grund steht im Verlauf, nicht im Bild
   setTimeout(() => advance("ausgefallen", { error_code: ev.data }), 1200);
 }
 
@@ -2069,10 +2118,21 @@ $("btn-enough").onclick = async () => {
     advance("uebersprungen");
   } catch (e) { toast(e.message); }
 };
-$("btn-ban").onclick = async () => {
+$("btn-ban").onclick = () => {
   const c = program.current;
   if (!c) return;
   if (!confirm(`${c.channel_title} sperren? Der Kanal kommt nicht mehr ins Programm (im Bereich „Kanäle“ wieder aufhebbar).`)) return;
+  kanalSperren(c);
+};
+// Taste SPERREN (Gerät und Handy): erster Druck fragt im Bild, zweiter Druck binnen 5 s sperrt – kein Fenster am PC
+const SP = { id: null, ts: 0 };
+function sperrenTaste() {
+  const c = program.current;
+  if (!c) return;
+  if (SP.id === c.id && Date.now() - SP.ts < 5000) { SP.id = null; SP.ts = 0; kanalSperren(c); }
+  else { SP.id = c.id; SP.ts = Date.now(); }
+}
+async function kanalSperren(c) {
   await logEvent("feedback", { position: pos(), duration: dur(), payload: { value: "down", reason: "kanal", ban: true } });
   try { await api("/api/channels", { channel_id: c.channel_id, status: "ausgeschlossen", replan: false }); } catch (e) { toast(e.message); return; }
   toast(`${c.channel_title} ist gesperrt.`);
@@ -2226,6 +2286,7 @@ async function refreshStatus() {
     $("paths").innerHTML = Object.entries(s.paths).map(([p, b]) =>
       `<div class="pbar"><span>${esc(PATHS[p] || p)}</span><div class="track"><i style="width:${Math.min(100, Math.round(b.used / Math.max(1, b.budget) * 100))}%"></i></div>` +
       `<span>${b.used} / ${b.budget}</span></div>`).join("");
+    TB.schluessel = !!s.has_key;
     $("data-dir").textContent = `Datenbank: ${s.data_dir}` + (s.has_key ? " · Schlüssel hinterlegt" : " · kein Schlüssel");
     // Erster Start (frische Installation): ohne YouTube-Schlüssel gibt es kein Programm – Weg dorthin zeigen
     if (!s.has_key && !powered) {
@@ -2242,7 +2303,7 @@ async function refreshStatus() {
 function serverDa(da) {
   const c = $("c-server");
   c.hidden = da;
-  if (!da) c.textContent = "⚠ Server nicht erreichbar – python server.py starten";
+  if (!da) c.textContent = "⚠ Sender nicht erreichbar – Mein Fernsehen über das Startmenü neu starten";
 }
 $("btn-fetch").onclick = () => { api("/api/fetch", {}); toast("Beschaffung angestoßen."); setTimeout(refreshStatus, 1500); };
 
@@ -2369,7 +2430,7 @@ function stapelSeite(n) {
 }
 function kassetten(an) {
   if (!an) { if (KS.seite) stapelSeite(0); return; }
-  if (!document.body.classList.contains("tv-modus")) return;
+  if (!document.body.classList.contains("tv-modus")) fernseher(true);
   stapelBauen();
   stapelSeite(1);
 }

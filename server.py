@@ -172,8 +172,24 @@ def save_interest(body: dict) -> None:
 
 # --------------------------------------------------------------------------- HTTP
 
+LOKALE_NAMEN = {"127.0.0.1", "localhost", "[::1]"}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "PersonalTV/0.2"
+
+    def _vertraut(self, post: bool) -> bool:
+        """Nur die eigene Seite darf den Sender steuern: Host muss lokal sein (gegen DNS-Rebinding), und bei POST
+        muss ein mitgeschickter Origin derselbe lokale Sender sein (gegen fremde Webseiten im selben Browser)."""
+        host = (self.headers.get("Host") or "").lower()
+        name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+        if name not in LOKALE_NAMEN:
+            return False
+        if post:
+            origin = (self.headers.get("Origin") or "").lower()
+            if origin and urllib.parse.urlparse(origin).netloc != host:
+                return False
+        return True
 
     def log_message(self, fmt, *args):
         first = str(args[0]) if args else ""
@@ -191,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 4_000_000:          # Verlauf-Import kann groß sein (lokaler Server)
+        if length < 0 or length > 4_000_000:          # Verlauf-Import kann groß sein (lokaler Server)
             raise ValueError("Anfrage zu groß")
         data = json.loads(self.rfile.read(length) or b"{}")
         if not isinstance(data, dict):
@@ -222,6 +238,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if not self._vertraut(post=False):
+            return self.send_json({"error": "nur lokal"}, 403)
         url = urllib.parse.urlparse(self.path)
         qs = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         try:
@@ -282,8 +300,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
         except (ValueError, KeyError) as e:
             self.send_json({"error": str(e)}, 400)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:                  # z. B. Datenbank kurz gesperrt: antworten statt Verbindung abbrechen
+            print(f"GET {url.path}: {type(e).__name__}: {e}")
+            try:
+                self.send_json({"error": "Sender gerade beschäftigt – gleich noch einmal"}, 500)
+            except OSError:
+                pass
 
     def do_POST(self):
+        if not self._vertraut(post=True):
+            return self.send_json({"error": "nur lokal"}, 403)
         url = urllib.parse.urlparse(self.path)
         try:
             body = self.read_json()
@@ -532,6 +560,9 @@ def videothek_pruefen() -> None:
     from tv import videothek
     try:
         videothek.unerkannte_neu_pruefen()
+        n = videothek.verlorene_cover_freigeben()
+        if n:
+            print(f"Videothek: {n} Cover-Dateien fehlen – werden neu geladen")
         n = videothek.falsch_gesperrte_freigeben()
         if n:
             print(f"Videothek: {n} Filme zu Unrecht gesperrter Kanäle wieder einsortiert")

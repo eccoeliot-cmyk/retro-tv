@@ -1,4 +1,4 @@
-"""Fernbedienung übers Heimnetz (Handy-App oder Handy-Browser).
+"""Fernbedienung übers Heimnetz (im Handy-Browser, gekoppelt per QR-Code).
 
 Ablauf:
 1. Der Fernseher (lokale Oberfläche) holt einen Kopplungscode: 4 Ziffern, 5 Minuten gültig, dazu ein QR-Code
@@ -44,6 +44,7 @@ _befehle: list[dict] = []      # {"id", "taste", "ts"}
 _naechste_id = 1
 _zustand: dict = {"ts": 0}     # zuletzt von der Fernseher-Seite gemeldet
 _gesperrt_bis = 0.0
+_fehl_gesamt = 0               # Fehlversuche über alle Codes hinweg; erst eine erfolgreiche Kopplung setzt zurück
 
 
 def _datei() -> Path:
@@ -87,7 +88,7 @@ def lan_ip() -> str:
 
 def neuer_code() -> dict:
     with _lock:
-        _code.update(code=f"{secrets.randbelow(10000):04d}", bis=time.time() + CODE_GUELTIG_S, fehl=0)
+        _code.update(code=f"{secrets.randbelow(10000):04d}", bis=time.time() + CODE_GUELTIG_S)
         code = _code["code"]
     ip = lan_ip()
     url = f"http://{ip}:{PORT}/fb/?k={code}"
@@ -96,17 +97,20 @@ def neuer_code() -> dict:
 
 
 def koppeln(code, name: str = "") -> str | None:
-    global _gesperrt_bis
+    """Ein neuer Code setzt den Fehlerzähler nicht zurück: Nach je CODE_FEHLVERSUCHE Fehlern verfällt der Code und
+    das Koppeln ruht – 30 s, beim nächsten Mal 60 s usw. (höchstens 1 Stunde). Durchprobieren lohnt so nicht."""
+    global _gesperrt_bis, _fehl_gesamt
     with _lock:
         if time.time() < _gesperrt_bis or not _code or time.time() > _code["bis"]:
             return None
         if not isinstance(code, str) or not secrets.compare_digest(code.strip(), _code["code"]):
-            _code["fehl"] += 1
-            if _code["fehl"] >= CODE_FEHLVERSUCHE:
+            _fehl_gesamt += 1
+            if _fehl_gesamt % CODE_FEHLVERSUCHE == 0:
                 _code.clear()
-                _gesperrt_bis = time.time() + 30
+                _gesperrt_bis = time.time() + min(3600, 30 * 2 ** (_fehl_gesamt // CODE_FEHLVERSUCHE - 1))
             return None
         _code.clear()                           # ein Code koppelt genau ein Gerät
+        _fehl_gesamt = 0
     token = secrets.token_urlsafe(32)
     liste = _geraete()
     liste.append({"h": _pruefsumme(token), "name": (name or "Handy")[:40], "seit": time.strftime("%Y-%m-%d %H:%M")})
@@ -150,6 +154,8 @@ def warten(nach: int, zustand: dict | None) -> dict:
     with _lock:
         if nach < 0:                             # erster Aufruf: alte Tasten nicht nachholen
             return {"befehle": [], "nach": _naechste_id - 1}
+        if nach > _naechste_id - 1:              # Seite kennt die Zählung eines früheren Servers (Neustart)
+            nach = 0
         while True:
             neu = [b for b in _befehle if b["id"] > nach and time.time() - b["ts"] < 10]
             rest = ende - time.time()
@@ -191,20 +197,32 @@ class _FBHandler(BaseHTTPRequestHandler):
         pass
 
     def _privat(self) -> bool:
+        """Nur Geräte im Heimnetz, nur über die IP-Adresse (kein fremder Name → kein DNS-Rebinding) und bei POST nur
+        von der eigenen Fernbedienungs-Seite (fremde Webseiten im Browser dürfen nichts schicken)."""
         try:
             a = ipaddress.ip_address(self.client_address[0])
-            return a.is_private or a.is_loopback
+            if not (a.is_private or a.is_loopback):
+                return False
         except ValueError:
             return False
+        host = (self.headers.get("Host") or "").lower()
+        name = host[1:].split("]", 1)[0] if host.startswith("[") else host.rsplit(":", 1)[0]
+        if name != "localhost":
+            try:
+                ipaddress.ip_address(name)
+            except ValueError:
+                return False
+        if self.command == "POST":
+            origin = (self.headers.get("Origin") or "").lower()
+            if origin and origin != "null" and origin.split("://", 1)[-1] != host:
+                return False
+        return True
 
     def _kopf(self, status: int, ctype: str, laenge: int) -> None:
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(laenge))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")       # die Android-App lädt ihre Seite lokal
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
 
     def _json(self, obj, status: int = 200) -> None:
@@ -214,7 +232,7 @@ class _FBHandler(BaseHTTPRequestHandler):
 
     def _lesen(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 4096:
+        if n < 0 or n > 4096:
             raise ValueError("zu groß")
         d = json.loads(self.rfile.read(n) or b"{}")
         if not isinstance(d, dict):

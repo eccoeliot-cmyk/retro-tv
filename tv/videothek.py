@@ -1381,6 +1381,29 @@ def regal() -> list[dict]:
              "bild": (r["thumbnail"] or "").replace("mqdefault", "hqdefault") or None} for r in rows]
 
 
+def verlorene_cover_freigeben() -> int:
+    """Beim Start: Steht ein Cover in der Datenbank, die Datei fehlt aber (anderer Datenordner, Windows-Virtualisierung,
+    von Hand gelöscht), wird es wieder als „ohne Cover“ geführt – die Takte laden es dann neu."""
+    ordner = cover_ordner()
+    vorhanden = {p.name for p in ordner.iterdir()}
+    filme = [r["video_id"] for r in db.rows("SELECT video_id, cover_datei FROM videothek_filme WHERE cover_datei IS NOT NULL")
+             if r["cover_datei"] not in vorhanden]
+    try:
+        staffeln = [(r["schluessel"], r["staffel"]) for r in db.rows(
+            "SELECT schluessel, staffel, datei FROM serien_cover WHERE datei IS NOT NULL") if r["datei"] not in vorhanden]
+    except Exception:                          # Serien-Tabelle gibt es erst nach dem ersten Serien-Lauf
+        staffeln = []
+    if filme or staffeln:
+        neu_abgleichen = not tmdb_aktiv()      # ohne TMDB kommt das Plakat nur über den Wikidata-Abgleich
+        with db.tx() as conn:
+            for vid in filme:
+                conn.execute("UPDATE videothek_filme SET cover_datei=NULL, cover_tmdb=NULL"
+                             + (", abgeglichen=NULL" if neu_abgleichen else "") + " WHERE video_id=?", (vid,))
+            for k, st in staffeln:
+                conn.execute("UPDATE serien_cover SET datei=NULL, stand=NULL WHERE schluessel=? AND staffel=?", (k, st))
+    return len(filme) + len(staffeln)
+
+
 def cover_datei(video_id: str):
     r = db.one("SELECT cover_datei FROM videothek_filme WHERE video_id=?", (video_id,))
     if not r or not r["cover_datei"]:
