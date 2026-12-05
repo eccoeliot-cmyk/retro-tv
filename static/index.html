@@ -63,6 +63,14 @@
   #why.open { display: flex; }
   #why span { color: var(--muted); font-size: 12px; }
   #toast { min-height: 1.4em; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  #umwidmung { display: none; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60;
+    width: min(560px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
+    padding: 14px 16px; box-shadow: 0 10px 40px #000a; }
+  #umwidmung.an { display: block; }
+  #umwidmung p { margin: 0 0 10px; }
+  #umwidmung .wahl { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  #umwidmung .wahl button small { color: var(--muted); margin-left: 4px; }
+  #umwidmung .unten { display: flex; gap: 8px; justify-content: flex-end; }
   aside, section.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
   .prog { list-style: none; margin: 0; padding: 0; }
@@ -778,6 +786,12 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
     <p class="s" id="fb-rest"></p>
     <button id="btn-fb-zu">Schließen</button>
   </div>
+</div>
+<div id="umwidmung" role="dialog" aria-label="Sender umwidmen">
+  <p id="uw-text"></p>
+  <div class="wahl" id="uw-wahl"></div>
+  <div class="unten"><button id="uw-spaeter" class="small">Später</button>
+    <button id="uw-behalten" class="small">Sender behalten</button></div>
 </div>
 <script>
 "use strict";
@@ -1966,6 +1980,39 @@ function rauschenBild(t) {
   g.putImageData(img, 0, 0);
 }
 
+// Sender umwidmen: Wird ein Sender kaum geschaut oder zeigt er dasselbe wie ein anderer, fragt der Fernseher
+// (höchstens einmal am Tag), ob dort lieber ein anderes Genre laufen soll.
+const UW = { timer: null, sender: null };
+async function umwidmungFragen() {
+  const heute = new Date().toDateString();
+  if (!powered || localStorage.getItem("umwidmung_gefragt") === heute) return;
+  const { vorschlag: v } = await api("/api/sender/vorschlag").catch(() => ({}));
+  if (!v) return;
+  localStorage.setItem("umwidmung_gefragt", heute);
+  UW.sender = v.sender_id;
+  $("uw-text").textContent = `${v.text} Soll auf Programmplatz ${v.taste || ""} lieber etwas anderes laufen?`;
+  $("uw-wahl").innerHTML = v.optionen.map((o) =>
+    `<button data-genre="${esc(o.id)}"${o.videos ? ` title="${o.videos} passende Videos im Archiv"` : ""}>${esc(o.name)}${o.videos ? `<small>${o.videos}</small>` : ""}</button>`).join("");
+  $("umwidmung").classList.add("an");
+}
+async function umwidmungAntwort(antwort) {
+  $("umwidmung").classList.remove("an");
+  await api("/api/sender/nachfrage", { id: UW.sender, antwort }).catch((e) => toast(e.message));
+}
+$("uw-behalten").onclick = () => umwidmungAntwort("behalten");
+$("uw-spaeter").onclick = () => umwidmungAntwort("spaeter");
+$("uw-wahl").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-genre]");
+  if (!b) return;
+  $("umwidmung").classList.remove("an");
+  try {
+    program = await api("/api/sender/umwidmen", { id: UW.sender, genre: b.dataset.genre });
+    renderProgram();
+    const s = (program.sender || []).find((x) => x.id === UW.sender);
+    if (s) osd(`P${s.taste || ""} JETZT ${s.name.toUpperCase()}`);
+  } catch (err) { toast(err.message); }
+});
+
 $("btn-power").onclick = async () => {
   powered = true;
   $("btn-power").disabled = true;
@@ -1973,6 +2020,8 @@ $("btn-power").onclick = async () => {
   $("power").style.display = "none";
   $("power-note").textContent = "Programm wird zusammengestellt …";
   logEvent("power_on");
+  clearTimeout(UW.timer);
+  UW.timer = setTimeout(umwidmungFragen, 90000);      // erst einschalten lassen, dann in Ruhe fragen
   const [p] = await Promise.all([api("/api/program/start", {}).catch((e) => { toast(e.message); return program; }), loadIframeApi()]);
   program = p;
   if (GS.wartet) {                    // gespeichertes Video gewählt, bevor eingeschaltet war
@@ -2207,7 +2256,7 @@ async function refreshInterests() {
   $("interests").innerHTML = interests.map((i) => {
     const trend = i.learned > 0.15 ? "▲ gelernt" : i.learned < -0.15 ? "▼ gelernt" : "";
     return `<div class="int ${i.active ? "" : "off"}">
-      <div><div class="l">${esc(i.label)}${i.current ? ' <span class="s">· aktuell</span>' : ""}</div>
+      <div><div class="l">${esc(i.label)}${i.current ? ' <span class="s">· aktuell</span>' : ""}${i.auto ? ' <span class="s" title="Aus deinem Sehverhalten entstanden – mit „aus“ abschalten, wenn es nicht passt">· von selbst entdeckt</span>' : ""}</div>
         <div class="s">Gewicht ${i.weight.toFixed(2)} ${trend} · ${i.videos} Videos im Archiv${i.saturation >= 0.5 ? ` · gesättigt (${i.saturation.toFixed(1)})` : ""}</div></div>
       <div class="row" style="margin:0">
         <button class="small" data-w="${esc(i.id)}" data-d="-0.2" title="weniger">−</button>

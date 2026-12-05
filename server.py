@@ -117,13 +117,14 @@ def interests_view() -> list[dict]:
     for r in db.rows("SELECT topics FROM videos WHERE status='geeignet'"):
         for t in json.loads(r["topics"] or "[]"):
             counts[t] = counts.get(t, 0) + 1
+    herkunft = {r["id"]: r["herkunft"] for r in db.rows("SELECT id, herkunft FROM interests")}
     out = []
     for it in catalog.load_interests(active_only=False):
         out.append({
             "id": it.id, "label": it.label, "keywords": it.keywords, "queries": it.queries,
             "base_weight": it.base_weight, "weight": round(p.weights.get(it.id, 0), 3),
             "learned": round(p.learned.get(it.id, 0), 3), "current": it.current, "active": it.active,
-            "videos": counts.get(it.id, 0), "saturation": round(p.saturation.get(it.id, 0), 2),
+            "videos": counts.get(it.id, 0), "saturation": round(p.saturation.get(it.id, 0), 2), "auto": herkunft.get(it.id) == "auto",
         })
     return out
 
@@ -253,6 +254,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(planner.program_view())
             if url.path == "/api/interests":
                 return self.send_json({"interests": interests_view(), "machart": machart_view()})
+            if url.path == "/api/sender/vorschlag":
+                from tv import umwidmung
+                return self.send_json({"vorschlag": umwidmung.vorschlag()})
+            if url.path == "/api/sender/genres":
+                from tv import umwidmung
+                sid = (urllib.parse.parse_qs(url.query).get("id") or [""])[0]
+                return self.send_json({"optionen": umwidmung.optionen(sid) if sid != "haupt" else []})
             if url.path == "/api/selbstbild":
                 from tv import selbstbild
                 return self.send_json(selbstbild.bericht())
@@ -368,6 +376,22 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/programm/neu":          # Taste PROGRAMM
                 ergebnis = planner.programm_neu()
                 return self.send_json({**planner.program_view(), "neu": ergebnis})
+            if url.path == "/api/sender/umwidmen":
+                from tv import umwidmung
+                sid = str(body.get("id", ""))
+                try:
+                    umwidmung.umwidmen(sid, str(body.get("genre", "")))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                planner.sender_neu_planen(sid)
+                return self.send_json(planner.program_view())
+            if url.path == "/api/sender/nachfrage":
+                from tv import umwidmung
+                try:
+                    umwidmung.antworten(str(body.get("id", "")), str(body.get("antwort", "")))
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                return self.send_json({"ok": True})
             if url.path == "/api/sender":
                 pos = body.get("position")
                 planner.umschalten(str(body.get("id", "")), float(pos) if isinstance(pos, (int, float)) else None,

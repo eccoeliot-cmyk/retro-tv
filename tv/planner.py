@@ -829,6 +829,18 @@ def umschalten(sender_id: str, position: float | None = None, linear: bool = Tru
 
 
 @_seriell
+def sender_neu_planen(sender_id: str) -> None:
+    """Nach einer Umwidmung: Was dieser Sender schon vorgemerkt hatte, passt nicht mehr zum neuen Genre."""
+    with db.tx() as conn:
+        conn.execute("UPDATE program_schedule SET status='verworfen' WHERE COALESCE(sender,'haupt')=? "
+                     "AND status IN ('geplant','geparkt')", (sender_id,))
+    if sd.aktiv_id() == sender_id:
+        _verify_upcoming()
+        _promote_next()
+        fill()
+
+
+@_seriell
 def pause_nachholen(position: float, pause_s: float) -> float | None:
     """Taste LINEAR an: Während der Pause ist das Programm weitergelaufen. Die laufende Sendung geht um die
     Pausendauer später weiter; was in der Pause zu Ende gegangen wäre, ist verpasst, und die Sendung, die jetzt

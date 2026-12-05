@@ -175,6 +175,7 @@ MIGRATIONS = [
     ("videos", "duplicate_of", "TEXT"),
     ("videos", "lang", "TEXT"),
     ("interests", "related", "TEXT"),        # JSON-Liste: Umfeld-Suchbegriffe (Brücken zu Nachbarthemen)
+    ("interests", "herkunft", "TEXT"),       # auto = aus dem Sehverhalten entstanden (tv/themenwuchs.py)
     ("search_runs", "new_channels", "INTEGER"),
     ("search_runs", "units", "INTEGER"),
     ("program_schedule", "start_s", "REAL"),     # Fortsetzung: Startposition in Sekunden
@@ -365,8 +366,9 @@ def init() -> None:
             sendeverwaltung = None
         if sendeverwaltung is not None:
             sendeverwaltung.init(conn, now_iso())
-        from . import eilmeldung, gespeichert, sendeplaetze, serien, videothek
+        from . import eilmeldung, gespeichert, sendeplaetze, serien, umwidmung, videothek
         eilmeldung.init(conn)
+        umwidmung.init(conn)
         videothek.init(conn)
         gespeichert.init(conn)
         serien.init(conn)

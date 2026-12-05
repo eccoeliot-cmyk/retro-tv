@@ -96,6 +96,7 @@ class Fetcher:
             self._eilmeldungen()
             self._videothek()
             self._themen_nachschub()
+            self._neue_themen()
             cold = self._eligible_count() < TARGET_CANDIDATES
             spacing_ok = time.time() - self._last_search >= SEARCH_SPACING_MIN * 60
             if cold or spacing_ok:
@@ -113,6 +114,16 @@ class Fetcher:
             self.state["running"] = False
             self.state["last_run"] = db.now_iso()
             self._lock.release()
+
+    def _neue_themen(self) -> None:
+        """Alle sechs Stunden: entsteht aus dem Sehverhalten ein neues Thema?"""
+        if time.time() - getattr(self, "_themen_geprueft", 0.0) < 6 * 3600:
+            return
+        self._themen_geprueft = time.time()
+        from . import themenwuchs
+        neu = themenwuchs.pruefen()
+        if neu:
+            self.state["last_action"] = f"Neues Thema entdeckt: {neu['label']}"
 
     # -- Bestand
     @staticmethod

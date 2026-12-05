@@ -25,12 +25,39 @@ STANDARD = "haupt"
 META = "aktiver_sender"
 
 _FALLBACK = [{"id": STANDARD, "name": "Mein Fernsehen", "taste": "1", "beschreibung": "", "sendeschema": True}]
-_cache: dict = {"mtime": None, "sender": _FALLBACK}
+_cache: dict = {"mtime": None, "sender": _FALLBACK, "original": _FALLBACK, "stand": None}
+_umw: dict = {"stand": 0}       # Umwidmungen aus der Datenbank (tv/umwidmung.py); neu_laden() erhöht den Stand
 _aktiv: dict = {"wert": None, "bis": 0.0}   # der Planer fragt pro Kandidat – nicht jedes Mal die Datenbank
 AKTIV_CACHE_S = 5.0
 
 
+def neu_laden() -> None:
+    """Nach einer Umwidmung: Senderliste beim nächsten Zugriff neu zusammensetzen."""
+    _umw["stand"] += 1
+
+
+def original(sender_id: str) -> dict | None:
+    """Profil aus sender.json, ohne Umwidmung."""
+    alle()
+    return next((s for s in _cache["original"] if s["id"] == sender_id), None)
+
+
 def alle() -> list[dict]:
+    liste = _datei()
+    if _cache["stand"] != (_umw["stand"], id(liste)):
+        try:
+            from . import umwidmung
+            neu = umwidmung.ueberschreibungen()
+        except Exception:
+            neu = {}
+        _cache["original"] = liste
+        _cache["gemischt"] = [({**neu[s["id"]], "id": s["id"], "taste": s.get("taste")}
+                               if s["id"] in neu and s["id"] != STANDARD else s) for s in liste]
+        _cache["stand"] = (_umw["stand"], id(liste))
+    return _cache["gemischt"]
+
+
+def _datei() -> list[dict]:
     jetzt = time.monotonic()      # Dateiprüfung höchstens alle 2 s (stat() ist im OneDrive-Ordner teuer)
     if _cache["mtime"] is not None and jetzt < _cache.get("geprueft", 0) + 2:
         return _cache["sender"]
@@ -156,4 +183,5 @@ def themen_bedarf() -> set[str]:
 def uebersicht(aktiv_sender: str | None = None) -> list[dict]:
     a = aktiv_sender or aktiv_id()
     return [{"id": s["id"], "name": s.get("name", s["id"]), "taste": s.get("taste"),
-             "beschreibung": s.get("beschreibung", ""), "aktiv": s["id"] == a} for s in alle()]
+             "beschreibung": s.get("beschreibung", ""), "aktiv": s["id"] == a,
+             "umgewidmet": bool(s.get("umgewidmet"))} for s in alle()]

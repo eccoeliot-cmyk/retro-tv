@@ -59,6 +59,8 @@ Nachrichten veralten nach 5 Tagen, und das Archiv wird alle 14 Tage auf Verfügb
 - **Sättigung** je Thema: steigt beim Schauen und halbiert sich nach etwa 30 Stunden.
 - **Machart**: bevorzugte Formate werden gelernt. Ein früher Abbruch zählt eher gegen Einstieg und Machart als gegen das Thema, „zu lang“ verkürzt die passenden Längen, und erneut Angesehenes zählt stark.
 
+- **Neue Themen von selbst** (`tv/themenwuchs.py`, alle 6 Stunden): Schaust du abseits deiner Themen wiederholt etwas gern (zu Ende, überwiegend oder 👍) – mindestens drei Videos von mindestens zwei Kanälen, kaum Abgelehntes dazu –, wird daraus ein neues Interesse. Vorlage ist zuerst der Themenkatalog, dann das Entdeckungsfeld, über das die Videos kamen, sonst ein wiederkehrendes Titelwort; mit KI bekommt es einen besseren Namen und mehr Stichwörter. Höchstens ein neues Thema pro Tag, Startgewicht 0,6, danach lernt es wie jedes andere. In „Interessen“ steht es als „von selbst entdeckt“; mit „aus“ abgeschaltet bleibt es aus. Probe: `python proben/t_gewohnheiten.py`.
+
 ### Fernbedienung
 
 👍 · 👎 (mit Grund) · ⏭ Überspringen (wird als „gerade kein Interesse“ gelernt) · ★ Kanal merken · 🚫 Kanal sperren (sofort raus, lernt „Kanal nicht“, im Bereich Kanäle aufhebbar) · Genug davon für heute.
@@ -113,6 +115,8 @@ Am vollständigsten über **Google Takeout** (takeout.google.com → nur „YouT
 - **Pause bei LINEAR an:** Das Programm läuft während der Pause weiter. Beim Fortsetzen springt die Sendung um die Pausendauer nach vorn; ist sie in der Pause zu Ende gegangen, ist sie (und alles danach, was ebenfalls schon vorbei wäre) verpasst, und man steigt mitten in die Sendung ein, die jetzt liefe. Das Bild zeigt „▶ LIVE · 7 MIN. VERPASST“. Selbst gewählte Filme, Videothek, Gespeichertes und Eilmeldungen warten dagegen wie ein angehaltener Videorekorder; Pausen unter 5 Sekunden zählen nicht. Bei LINEAR aus geht es wie bisher an der Pausenstelle weiter. Probe: `proben/t_pause.py`.
 - **Umschalten ist kein Überspringen:** Wer wegschaltet, urteilt nicht über die Sendung – kein negatives Signal, und eine nicht zu Ende gesehene Sendung zählt nicht als gesehen, darf also später wieder ins Programm. „Was ich über dich zu wissen glaube“ zeigt „nach N Min. umgeschaltet“.
 - **Vorschau ausdünnen:** Mit dem ✕ an einer geplanten Sendung (beim Überfahren der Zeile sichtbar) streichst du sie aus der Vorschau. Die Lücke wird neu gefüllt. Das zählt als schwaches „gerade kein Interesse“, nach dem Titel geurteilt: leicht fürs Thema, etwas stärker für den Kanal. Die laufende Sendung überspringst du wie bisher mit ⏭.
+
+- **Sender umwidmen** (`tv/umwidmung.py`): Bekommt ein Sender im letzten Monat weniger als 2 % der Sehzeit, oder zeigt er überwiegend dasselbe Thema wie ein anderer, häufiger geschauter Sender, fragt der Fernseher etwa 90 Sekunden nach dem Einschalten (höchstens einmal am Tag), ob dort lieber ein anderes Genre laufen soll. Erst ab 15 Stunden Sehzeit im letzten Monat und drei Wochen Nutzung; nie zum Hauptprogramm. Zur Wahl stehen deine Themen mit mindestens 30 Videos im Archiv, die noch keinen eigenen Sender haben (auch von selbst entdeckte), bei einem umgewidmeten Sender auch „Wieder …“ (das ursprüngliche Programm). Programmplatz und Taste bleiben, Vorgemerktes des alten Genres wird verworfen. „Sender behalten“ ruht 60 Tage, „Später“ drei Tage. Die Umwidmung steht in der Datenbank (`sender_umwidmung`), nicht in sender.json – sie übersteht Updates.
 
 ### Spielfilme und Serien zu festen Zeiten
 
