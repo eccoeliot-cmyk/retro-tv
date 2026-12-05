@@ -204,6 +204,11 @@ Verziehen – das Bild fällt dabei nie aus. Alle drei Einstellungen merkt sich 
 
 - **Taste VIDEOTHEK am Gerät** (oder `v`, nur in der Fernseher-Ansicht): Das Gerät rutscht nach rechts aus dem Bild, links hängt das VHS-Regal (`static/regal.jpg`) daran. Passen nicht alle Filme in ein Regal, folgen weitere nach links (◀ / Pfeiltasten). 📺 oder `Esc` führt zurück zum Fernseher.
 - **Cover anklicken:** Das Gerät rutscht zurück, und der Film läuft. Die laufende Sendung wird unterbrochen und kann später fortgesetzt werden. Nach dem Film plant der eingeschaltete Sender weiter.
+- **Mit KI (Taste KI an, Modell bereit):** Ein Klick aufs Cover öffnet erst die Filmkarte: links das Cover groß, rechts Jahr, Genre, FSK, Bewertung, Regie, Darsteller und ein paar Sätze der KI.
+  - Die KI schreibt keine Inhaltsangabe. Sie erzählt etwas zum Film in seiner Zeit; den Blickwinkel gibt `tv/videothek.py` zufällig vor (Entstehungszeit, Schauspieler, Regie, Kino damals, im Fernsehen, das Genre damals, Videothek/VHS). Sie soll nichts erfinden, Links werden entfernt.
+  - Der Text wird gemerkt, solange der Server läuft. Ganz unten steht klein und kursiv, dass KI sich irren und etwas dazuerfinden kann.
+  - **Zurücklegen** (oder `Esc`, oder daneben klicken) schließt nur die Karte, man stöbert weiter. **Abspielen** (oder `Enter`) startet den Film wie gehabt.
+  - Probe: `python proben/t_videothek_ki.py`.
 - **Taste VIDEO (Leuchtdiode):** Ist sie an, laufen vor dem Film ein alter VHS-Vorspann mit FSK-Ansage (passend zur FSK des Films, falls bekannt) und zwei Trailer aus der Zeit des Films (± 2 Jahre, sonst weiter gefasst).
 - **Bestand (`tv/videothek.py`):** deutschsprachige Spiel- und Kinofilme, die frei auf YouTube stehen.
   - Eine eigene, sparsame Suche läuft im Aufbau alle 15 Minuten, danach alle 2 Stunden, höchstens 12 Suchen am Tag.
@@ -290,7 +295,7 @@ Regler **AUS-TIMER** rechts am Gerät, unter den Tasten: ganz links = aus, sonst
 
 ## Videothek sortieren
 
-Oben rechts im ersten Regal: **SORTIEREN: GENRE · TITEL · JAHR · REGIE · BEWERTUNG**. Regie ordnet nach dem Nachnamen der (ersten) Regie, darin nach Jahr. Bewertung zeigt die besten zuerst (nochmal klicken: schwächste zuerst). Genre sortiert nach Genre und darin alphabetisch, Titel alphabetisch (Zahlen natürlich, Umlaute richtig), Jahr nach Erscheinungsjahr. Nochmal auf dieselbe Sortierung klicken kehrt sie um (▲/▼, z. B. neueste Filme zuerst); Filme ohne Genre oder Jahr stehen immer hinten. Die Wahl merkt sich der Browser.
+Oben rechts im ersten Regal: **SORTIEREN: GENRE · A–Z · JAHR · REGIE · BEWERTUNG**. Regie ordnet nach dem Nachnamen der (ersten) Regie, darin nach Jahr. Bewertung zeigt die besten zuerst (nochmal klicken: schwächste zuerst). Genre sortiert nach Genre und darin alphabetisch, A–Z alphabetisch nach Titel (Zahlen natürlich, Umlaute richtig), Jahr nach Erscheinungsjahr. Nochmal auf dieselbe Sortierung klicken kehrt sie um (▲/▼, z. B. neueste Filme zuerst); Filme ohne Genre oder Jahr stehen immer hinten. Die Wahl merkt sich der Browser.
 Jedes Cover trägt oben links ein kleines farbiges Kästchen für sein Genre (Action orange, Thriller indigo, Krimi petrol, Horror rot, Komödie gelb, Drama braun, Liebe pink, Krieg oliv, Western ocker, Science-Fiction hellblau, Abenteuer grün, Familie hellgrün, Fantasy lila …); die Legende steht unten im ersten Regal, Titel/Jahr/Genre zeigt der Tooltip.
 
 ## Lautsprecher und VU-Meter
@@ -331,7 +336,7 @@ Das Genre eines Films kommt aus der Quelle, bei der er erkannt wurde – bevorzu
 
 ## VHS-Bandstörungen (Taste VIDEO)
 
-Ist die Taste **VIDEO** an, laufen Videothek-Filme und Trailer wie von einer alten Kassette: Gleich zu Beginn gibt es in den ersten etwa 10 Sekunden mehrere kurze Störungen (die Spurlage „findet sich“), danach nur noch hin und wieder, alle 40–150 Sekunden, für bis zu einer Sekunde. Zu sehen sind ein helles, nach oben wanderndes Spurlage-Band, unruhige Zeilen der Kopfumschaltung am unteren Bildrand, seitliches Zittern, kurzes Stauchen und verrutschte Farben. Der FSK-Vorspann bleibt ungestört, normale Sendungen ebenso. Das Bild wird nie ausgeblendet; die Störung liegt als Ebene darüber bzw. verschiebt das Bild nur.
+Ist die Taste **VIDEO** an, laufen Videothek-Filme und Trailer wie von einer alten Kassette: Gleich zu Beginn gibt es in den ersten etwa 10 Sekunden mehrere kurze Störungen (die Spurlage „findet sich“), danach nur noch hin und wieder, alle 40–150 Sekunden, für bis zu einer Sekunde. Zu sehen ist ein Spurlage-Streifen am unteren (seltener oberen) Bildrand, der nicht durchs Bild wandert. Darin reißen die Bildzeilen seitlich aus (SVG-Verschiebungsfilter `#vhs-riss` auf dem Player). Dazu kommen kurze helle oder dunkle Aussetzer-Striche, unruhige Zeilen der Kopfumschaltung ganz unten, leichtes Zittern und mal verrutschte Farben. Am Anfang sitzt der Streifen etwas weiter innen und rutscht an den Rand. Der FSK-Vorspann bleibt ungestört, normale Sendungen ebenso. Das Bild wird nie ausgeblendet; die Störung liegt als Ebene darüber bzw. verschiebt das Bild nur.
 
 ## Taste SPEICHERN
 

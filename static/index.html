@@ -102,6 +102,30 @@
   .vhs-raster .vhs .imdb { font-size: 12px; padding: 1px 4px; border-radius: 3px; }
   .vhs-raster .vhs .genre { width: 10px; height: 10px; }
   .vhs-raster .vhs.ohne .name { font-size: 13px; padding: 4px; }
+  /* Filmkarte (KI an): großes Cover links, Angaben und ein paar Sätze der KI rechts – Zurücklegen oder Abspielen */
+  #filmkarte { display: none; position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.72); place-items: center; }
+  #filmkarte.an { display: grid; }
+  #filmkarte .karte { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 26px; width: min(980px, 94vw);
+    max-height: 90vh; padding: 24px; border-radius: 14px; background: linear-gradient(#24201a, #17140f); border: 1px solid #4a3f28;
+    box-shadow: 0 20px 60px rgba(0,0,0,.7); color: #f1ead8; }
+  #filmkarte .cover { display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #filmkarte .cover img { width: 100%; max-height: calc(90vh - 48px); object-fit: contain; border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  #filmkarte .cover .ohne { width: 100%; aspect-ratio: 2 / 3; display: grid; place-items: center; padding: 20px; text-align: center;
+    border-radius: 6px; background: var(--g, #b3261e); color: #fff; font: 700 26px/1.15 "Arial Narrow", Arial, sans-serif; }
+  #filmkarte .rechts { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+  #filmkarte h2 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; }
+  #filmkarte .meta { color: #cdbf9c; font-size: 14px; margin-bottom: 4px; }
+  #filmkarte .leute { color: #b9ad8f; font-size: 13.5px; margin: 2px 0; }
+  #filmkarte .ki { margin: 16px 0; padding: 14px 16px; border-radius: 10px; background: rgba(255,211,107,.07);
+    border-left: 3px solid #ffd36b; font-size: 16px; line-height: 1.5; white-space: pre-line; }
+  #filmkarte .ki small { display: block; margin-bottom: 6px; color: #ffd36b; font-weight: 700; letter-spacing: .06em; font-size: 11.5px; }
+  #filmkarte .ki.laedt span { animation: kiPuls 1.4s ease-in-out infinite; color: #b9ad8f; }
+  @keyframes kiPuls { 50% { opacity: .35; } }
+  #filmkarte .tasten { display: flex; gap: 12px; margin-top: auto; padding-top: 10px; }
+  #filmkarte .tasten button { flex: 1; padding: 12px; font-size: 16px; }
+  #filmkarte .hinweis { margin: 10px 0 0; font-size: 11.5px; font-style: italic; color: #8f856d; text-align: right; }
+  @media (max-width: 700px) { #filmkarte .karte { grid-template-columns: 1fr; overflow-y: auto; } #filmkarte .cover img { max-height: 40vh; } }
   .fenster-leer { padding: 40px 10px; text-align: center; color: #ddd; font-size: 15px; }
   .kassetten-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
   .kassette-karte { position: relative; width: 100%; min-height: 66px; padding: 10px 14px; border: 0; border-radius: 6px;
@@ -345,11 +369,12 @@
   .tv-modus .fb-erhalten-schild { display: block; position: absolute; left: 85.1%; width: 13.8%; top: 94.35%; z-index: 2;
     text-align: center; font: 700 .62cqw/1 Arial, sans-serif; letter-spacing: .08em; color: #4a4a48;
     text-shadow: 0 1px 0 rgba(255,255,255,.45); pointer-events: none; }
-  .tv-modus .fb-erhalten { display: block; position: absolute; left: 87.6%; width: 8.8%; top: 95.75%; height: 1.45%; z-index: 2;
-    padding: 0; border: 0; border-radius: .2cqw; cursor: pointer; background: linear-gradient(#2c2c2c, #0d0d0d);
-    box-shadow: 0 .08cqw 0 rgba(255,255,255,.5), inset 0 .06cqw 0 rgba(255,255,255,.18); }
-  .tv-modus .fb-erhalten:hover { background: linear-gradient(#3a3a3a, #151515); }
-  .tv-modus .fb-erhalten:active { transform: translateY(.05cqw); box-shadow: inset 0 .1cqw .2cqw #000; }
+  .tv-modus .fb-erhalten { display: block; position: absolute; left: calc(92% - 2.25cqw); width: 4.5cqw; top: 95.6%; height: 1.45cqw; z-index: 2;
+    padding: 0; border: 1px solid #2a2a2a; border-radius: .25cqw / .5cqw; cursor: pointer;   /* wie die Tasten am Bedienfeld */
+    background: linear-gradient(#e2e2e2, #b4b4b4 55%, #9d9d9d);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 1px rgba(0,0,0,.25), 0 .1cqw .15cqw rgba(0,0,0,.45); }
+  .tv-modus .fb-erhalten:hover { border-color: #000; background: linear-gradient(#ececec, #bebebe 55%, #a6a6a6); }
+  .tv-modus .fb-erhalten:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
   .fb-schritt { font-size: 15px; margin: 10px 0 6px; min-height: 3.2em; }
   .fb-schritt b { color: var(--accent); }
   .fb-karte { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; text-align: center; width: min(360px, 90vw); }
@@ -584,6 +609,17 @@
       <div class="osd-suche" id="osd-suche" aria-live="polite">PROGRAMM WIRD GESUCHT<i>.</i><i>.</i><i>.</i></div>
       <div class="osd" id="osd" aria-live="polite"><div class="osd-text"></div><div class="osd-balken"></div></div>
       <canvas id="vhs-stoerung" width="240" height="180"></canvas>
+      <!-- VHS-Spurlage: reißt die Bildzeilen in einem Streifen am Rand seitlich aus (Verschiebungskarte nur dort) -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <filter id="vhs-riss" x="0" y="0" width="100%" height="100%" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+          <feFlood flood-color="rgb(128,128,128)" result="neutral"/>
+          <feTurbulence id="vhs-turb" type="fractalNoise" baseFrequency="0.0015 0.08" numOctaves="2" seed="1" result="roh"/>
+          <feColorMatrix in="roh" type="matrix" values="2.2 0 0 0 -0.6  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 1" result="zeilen"/>
+          <feOffset id="vhs-feld" in="zeilen" dx="0" dy="0" result="feld"/>
+          <feMerge result="karte"><feMergeNode in="neutral"/><feMergeNode in="feld"/></feMerge>
+          <feDisplacementMap id="vhs-weg" in="SourceGraphic" in2="karte" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </svg>
       <div class="crt-maske"></div>
       <div class="bauchbinde" id="bauchbinde" aria-live="polite">
         <div class="bb-zeit"><b id="bb-uhr"></b><span id="bb-sender"></span></div>
@@ -877,6 +913,21 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
 <div id="fenster" role="dialog" aria-modal="true" aria-labelledby="fenster-titel">
   <div class="rahmen"><div class="kopf"><span id="fenster-titel"></span><button class="small" id="fenster-zu" title="Schließen (Esc)">✕ Schließen</button></div>
     <div id="fenster-inhalt"></div></div>
+</div>
+<div id="filmkarte" role="dialog" aria-modal="true" aria-labelledby="fk-titel">
+  <div class="karte">
+    <div class="cover" id="fk-cover"></div>
+    <div class="rechts">
+      <h2 id="fk-titel"></h2>
+      <div class="meta" id="fk-meta"></div>
+      <div class="leute" id="fk-regie"></div>
+      <div class="leute" id="fk-darsteller"></div>
+      <div class="ki" id="fk-ki"></div>
+      <div class="tasten"><button class="small" id="fk-zurueck" title="Zurück ins Regal (Esc)">Zurücklegen</button>
+        <button class="primary" id="fk-abspielen" title="Film abspielen (Enter)">▶ Abspielen</button></div>
+      <p class="hinweis">KI kann sich irren und manchmal auch etwas dazuerfinden – nicht alles muss stimmen.</p>
+    </div>
+  </div>
 </div>
 <div id="umwidmung" role="dialog" aria-label="Sender umwidmen">
   <p id="uw-text"></p>
@@ -1421,6 +1472,16 @@ function vhsAus() {
   document.body.classList.remove("vhs-band");
   const pl = $("player"); pl.style.translate = ""; pl.style.scale = ""; pl.style.removeProperty("--vhs-f");
 }
+// Spurlage-Störung wie bei einer echten Kassette: ein Streifen am unteren (seltener oberen) Bildrand, in dem die
+// Zeilen seitlich ausreißen, dazu kurze helle/dunkle Aussetzer-Striche – nichts wandert quer durchs Bild.
+function vhsRiss(b, pl) {
+  const r = pl.getBoundingClientRect(), H = $("vhs-stoerung").height;
+  const y = (b.y / H) * r.height, h = (b.h / H) * r.height;
+  const turb = $("vhs-turb"), feld = $("vhs-feld");
+  for (const el of [turb, feld]) { el.setAttribute("x", 0); el.setAttribute("y", y.toFixed(1)); el.setAttribute("width", r.width.toFixed(0)); el.setAttribute("height", h.toFixed(1)); }
+  turb.setAttribute("seed", String(1 + Math.floor(Math.random() * 999)));
+  $("vhs-weg").setAttribute("scale", (r.width * (0.03 + 0.09 * b.stark) * (0.6 + Math.random() * 0.8)).toFixed(0));
+}
 function vhsBild(t) {
   if (!VHS.aktiv) return;
   if (!vhsSoll()) return vhsAus();
@@ -1428,11 +1489,13 @@ function vhsBild(t) {
   if (document.hidden) return;
   const cv = $("vhs-stoerung"), g = cv.getContext("2d"), W = cv.width, H = cv.height, pl = $("player");
   if (t > VHS.naechste && t > VHS.bis) {      // neue Störung
-    const anfang = t < VHS.anfangBis;
+    const anfang = t < VHS.anfangBis, oben = Math.random() < 0.3, h = H * (0.06 + Math.random() * 0.12);
     VHS.bis = t + (anfang ? 350 + Math.random() * 1100 : 250 + Math.random() * 900);
     VHS.naechste = VHS.bis + (anfang ? 400 + Math.random() * 1800 : 40000 + Math.random() * 110000);
-    VHS.band = { y: H * (0.55 + Math.random() * 0.45), h: H * (0.04 + Math.random() * 0.1), v: -(0.6 + Math.random() * 2.2),
-      stark: anfang ? 0.7 + Math.random() * 0.3 : 0.35 + Math.random() * 0.5, farbe: Math.random() < 0.5 };
+    // am Anfang sitzt das Band etwas weiter innen und rutscht an den Rand („Spurlage findet sich“)
+    const rand = oben ? 0 : H - h, innen = anfang ? H * (0.05 + Math.random() * 0.12) : 0;
+    VHS.band = { oben, h, rand, y: oben ? rand + innen : rand - innen, start: t,
+      stark: anfang ? 0.7 + Math.random() * 0.3 : 0.35 + Math.random() * 0.5, farbe: Math.random() < 0.4 };
   }
   if (t >= VHS.bis) {                         // ruhig: alles zurücksetzen (nur einmal)
     if (pl.style.translate || pl.style.getPropertyValue("--vhs-f") || pl.style.scale) {
@@ -1441,36 +1504,37 @@ function vhsBild(t) {
     return;
   }
   const b = VHS.band, img = g.createImageData(W, H), d = img.data;
-  b.y += b.v;
-  if (b.y + b.h < 0) b.y = H;
-  // Spurlage-Band: helle, zerrissene Linien, die nach oben wandern
-  const y0 = Math.max(0, Math.floor(b.y)), y1 = Math.min(H, Math.floor(b.y + b.h));
+  b.y += (b.rand - b.y) * 0.08 + (Math.random() - 0.5) * 1.2;          // zum Rand hin, leicht zitternd
+  const y0 = Math.max(0, Math.floor(b.y)), y1 = Math.min(H, Math.ceil(b.y + b.h));
+  // Aussetzer: kurze waagrechte Striche, zum Bildrand hin dichter
   for (let y = y0; y < y1; y++) {
-    const kante = 1 - Math.abs((y - b.y) / b.h - 0.5) * 2;           // in der Mitte am dichtesten
-    const versatz = Math.floor(Math.random() * W);
-    for (let x = 0; x < W; x++) {
-      if (Math.random() > b.stark * kante * (0.45 + 0.55 * Math.sin((x + versatz) / 13))) continue;
-      const i = (y * W + x) * 4, v = 190 + Math.random() * 65;
-      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 90 + Math.random() * 140;
+    const zumRand = b.oben ? 1 - (y - y0) / (y1 - y0 || 1) : (y - y0) / (y1 - y0 || 1);
+    const striche = Math.random() < b.stark * (0.25 + 0.75 * zumRand) ? 1 + Math.floor(Math.random() * 3 * b.stark) : 0;
+    for (let k = 0; k < striche; k++) {
+      const x0 = Math.floor(Math.random() * W), len = 4 + Math.floor(Math.random() * 30), hell = Math.random() < 0.7;
+      for (let x = x0; x < Math.min(W, x0 + len); x++) {
+        const i = (y * W + x) * 4, v = hell ? 200 + Math.random() * 55 : 10 + Math.random() * 30;
+        d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 120 + Math.random() * 110;
+      }
     }
   }
   // Kopfumschaltung: unruhige Zeilen ganz unten
-  for (let y = H - 4; y < H; y++) {
+  for (let y = H - 3; y < H; y++) {
     const ruck = Math.floor((Math.random() - 0.3) * 30);
     for (let x = Math.max(0, ruck); x < W; x++) {
-      if (Math.random() < 0.55) continue;
+      if (Math.random() < 0.6) continue;
       const i = (y * W + x) * 4, v = Math.random() < 0.5 ? 20 : 200 + Math.random() * 55;
-      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 150;
+      d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 140;
     }
   }
   g.putImageData(img, 0, 0);
-  // Bild zittert seitlich und wird kurz gestaucht; mal mit verrutschten Farben
-  const zitter = (Math.random() - 0.5) * 9 * b.stark;
-  pl.style.translate = Math.random() < 0.6 ? `${zitter.toFixed(1)}px ${(Math.random() < 0.15 ? (Math.random() - 0.5) * 6 : 0).toFixed(1)}px` : "";
-  pl.style.scale = Math.random() < 0.25 ? `1 ${(1 + (Math.random() - 0.5) * 0.02).toFixed(3)}` : "";
-  if (b.farbe && Math.random() < 0.5)
-    pl.style.setProperty("--vhs-f", `saturate(${(1.3 + Math.random() * 0.6).toFixed(2)}) hue-rotate(${((Math.random() - 0.5) * 24).toFixed(0)}deg) contrast(1.08)`);
-  else pl.style.removeProperty("--vhs-f");
+  // Zeilen im Band reißen seitlich aus; das Bild selbst zittert nur leicht, mal mit verrutschten Farben
+  vhsRiss(b, pl);
+  const farbe = b.farbe && Math.random() < 0.5
+    ? ` saturate(${(1.3 + Math.random() * 0.6).toFixed(2)}) hue-rotate(${((Math.random() - 0.5) * 24).toFixed(0)}deg) contrast(1.08)` : "";
+  pl.style.setProperty("--vhs-f", "url(#vhs-riss)" + farbe);
+  pl.style.translate = Math.random() < 0.3 ? `${((Math.random() - 0.5) * 4 * b.stark).toFixed(1)}px 0px` : "";
+  pl.style.scale = "";
 }
 $("btn-antenne").onclick = () => antenne(!ANT.an);
 $("btn-tv").onclick = () => fernseher(!document.body.classList.contains("tv-modus"));
@@ -1834,7 +1898,7 @@ function sortierungWaehlen(nach) {
   regalSortieren();
   regaleBauen();
   regalSeite(1);
-  const namen = { genre: "Genre", titel: "Titel", jahr: "Erscheinungsjahr", regie: "Regie", bewertung: "Bewertung (beste zuerst)" };
+  const namen = { genre: "Genre", titel: "Titel (A–Z)", jahr: "Erscheinungsjahr", regie: "Regie", bewertung: "Bewertung (beste zuerst)" };
   toast(`Videothek sortiert nach ${namen[nach]}` + (VT.absteigend ? " (umgekehrt)" : ""));
 }
 function videoVorspann(an) {
@@ -2000,7 +2064,7 @@ $("fenster-inhalt").addEventListener("keydown", (e) => {
 })();
 $("fenster").addEventListener("click", (e) => { if (e.target.id === "fenster") fensterZu(); });
 document.addEventListener("keydown", (e) => {
-  if (!FE.art || e.key !== "Escape" || (e.target.id === "vt-suche" && e.target.value)) return;
+  if (!FE.art || e.key !== "Escape" || FK.id || (e.target.id === "vt-suche" && e.target.value)) return;   // Filmkarte zuerst
   e.stopPropagation(); fensterZu();
 }, true);
 async function videothek(an) {
@@ -2087,11 +2151,12 @@ function sortierLeiste() {
   const knopf = (nach, text) => {
     const an = VT.sortierung === nach;
     const pfeil = an ? (VT.absteigend ? " ▼" : " ▲") : "";
+    const name = nach === "titel" ? "Titel (alphabetisch)" : text;
     return `<button class="${an ? "an" : ""}" data-sortieren="${nach}" aria-pressed="${an}" ` +
-      `title="Nach ${text} sortieren${an ? " – nochmal klicken kehrt um" : ""}">${text.toUpperCase()}${pfeil}</button>`;
+      `title="Nach ${name} sortieren${an ? " – nochmal klicken kehrt um" : ""}">${text.toUpperCase()}${pfeil}</button>`;
   };
   return `<div class="regal-sortierung" role="group" aria-label="Videothek sortieren">SORTIEREN:` +
-    knopf("genre", "Genre") + knopf("titel", "Titel") + knopf("jahr", "Jahr") + knopf("regie", "Regie") +
+    knopf("genre", "Genre") + knopf("titel", "A–Z") + knopf("jahr", "Jahr") + knopf("regie", "Regie") +
     knopf("bewertung", "Bewertung") + `</div>`;
 }
 $("fenster-inhalt").addEventListener("click", (e) => { if (FE.art === "videothek") regalKlick(e); });
@@ -2106,7 +2171,45 @@ async function regalKlick(e) {
   if (pfeil) return regalSeite(+pfeil.dataset.regal);
   const vhs = e.target.closest("[data-film]");
   if (!vhs) return;
-  const id = vhs.dataset.film;
+  if (KI.an && KI.bereit) return filmkarte(vhs.dataset.film);   // KI an: erst ansehen, dann entscheiden
+  filmAbspielen(vhs.dataset.film);
+}
+// Filmkarte: Cover groß, Angaben, dazu ein paar Sätze der KI. „Zurücklegen“ = weiter stöbern, „Abspielen“ wie gehabt.
+const FK = { id: null };
+function filmkarte(id) {
+  const f = VT.alle.find((x) => x.id === id);
+  if (!f) return filmAbspielen(id);
+  FK.id = id;
+  $("fk-cover").innerHTML = f.cover ? `<img src="${esc(f.cover)}" alt="Cover: ${esc(f.titel)}">`
+    : `<div class="ohne" style="--g:${GENRE_FARBE[f.genre] || "#b3261e"}">${esc(f.titel)}</div>`;
+  $("fk-titel").textContent = f.titel;
+  const note = f.imdb != null ? `IMDb ${zahlDe(f.imdb.toFixed(1))}` + (f.imdb_stimmen ? ` (${stimmenDe(f.imdb_stimmen)} Stimmen)` : "")
+    : f.tmdb != null ? `TMDB ${zahlDe(f.tmdb.toFixed(1))}` : "";
+  $("fk-meta").textContent = [f.jahr, f.genre, f.fsk != null ? `FSK ${f.fsk}` : null, note].filter((x) => x != null && x !== "").join(" · ");
+  $("fk-regie").textContent = f.regie ? `Regie: ${f.regie}` : "";
+  $("fk-darsteller").textContent = f.darsteller ? `Mit: ${f.darsteller}` : "";
+  const ki = $("fk-ki");
+  ki.className = "ki laedt";
+  ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>Ich krame in meinem Gedächtnis …</span>`;
+  $("filmkarte").classList.add("an");
+  $("fk-abspielen").focus();
+  api("/api/videothek/ki", { id }).then((r) => {
+    if (FK.id !== id) return;                              // inzwischen zurückgelegt oder ein anderer Film
+    ki.className = "ki";
+    if (r.text) ki.innerHTML = `<small>DIE KI ERZÄHLT</small>${esc(r.text)}`;
+    else ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>${r.ki ? "Dazu fällt mir gerade nichts Verlässliches ein." : "Die KI ist gerade nicht erreichbar."}</span>`;
+  }).catch(() => { if (FK.id === id) { ki.className = "ki"; ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>Die KI ist gerade nicht erreichbar.</span>`; } });
+}
+function filmkarteZu() { FK.id = null; $("filmkarte").classList.remove("an"); }
+$("fk-zurueck").onclick = filmkarteZu;
+$("fk-abspielen").onclick = () => { const id = FK.id; filmkarteZu(); if (id) filmAbspielen(id); };
+$("filmkarte").addEventListener("click", (e) => { if (e.target.id === "filmkarte") filmkarteZu(); });   // daneben = zurücklegen
+document.addEventListener("keydown", (e) => {
+  if (!FK.id) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); filmkarteZu(); }
+  else if (e.key === "Enter" && document.activeElement?.id !== "fk-zurueck") { e.preventDefault(); e.stopImmediatePropagation(); $("fk-abspielen").click(); }
+}, true);
+async function filmAbspielen(id) {
   regalSeite(0);                                         // Gerät rutscht zurück ins Bild
   if (!powered) { VT.wartet = id; $("btn-power").click(); return; }
   if (program.current) logEvent("videothek", { position: pos(), duration: dur(), payload: { film: id } });

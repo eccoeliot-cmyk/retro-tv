@@ -308,7 +308,8 @@ def chat_json(system: str, user: str, timeout: float = 120) -> dict | None:
     try:
         if _state["backend"] == "openai":
             data = _request(_state["base"] + "/v1/chat/completions", {
-                "model": m, "temperature": 0.2, "max_tokens": 700, "stream": False, "ttl": 600,
+                "model": m, "temperature": 0.2, "max_tokens": 1500, "stream": False, "ttl": 600,
+                "reasoning_effort": "none",   # Denk-Modelle (z. B. Gemma 4) sonst erst lange Gedanken – Antwort bricht ab
                 "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": user + ("\n\n/no_think" if "qwen" in m.lower() else "")}],
             }, timeout=timeout)

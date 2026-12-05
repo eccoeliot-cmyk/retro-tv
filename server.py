@@ -470,6 +470,10 @@ class Handler(BaseHTTPRequestHandler):
                 text = planner.add_directive_enough(str(body.get("video_id", "")))
                 planner.replan()
                 return self.send_json({"label": text, **planner.program_view()})
+            if url.path == "/api/videothek/ki":        # KI an: ein paar Sätze zum Film neben dem großen Cover
+                from tv import videothek
+                text = videothek.ki_text(str(body.get("id", ""))) if llm.model() else None
+                return self.send_json({"text": text, "ki": bool(llm.model())})
             if url.path == "/api/videothek/wunsch":    # Suche im Regal ohne Treffer → beim nächsten Lauf auf YouTube
                 from tv import videothek
                 return self.send_json({**videothek.wunsch_merken(str(body.get("text", ""))), "wuensche": videothek.wuensche()})

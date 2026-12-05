@@ -1489,3 +1489,49 @@ def stand() -> dict:
             "mit_cover": _anzahl("SELECT COUNT(*) AS n FROM videothek_filme WHERE cover_datei IS NOT NULL"),
             "vorspann": _anzahl("SELECT COUNT(*) AS n FROM videothek_beiwerk WHERE art='vorspann'"),
             "trailer": _anzahl("SELECT COUNT(*) AS n FROM videothek_beiwerk WHERE art='trailer'")}
+
+
+# --------------------------------------------------------------------------- KI am Regal
+
+KI_SYSTEM = """Du bist ein erfahrener Videothekar, der Film- und Fernsehgeschichte liebt, und plauderst am Regal.
+Antworte nur als JSON: {"text": "..."}
+Keine Inhaltsangabe! Erzähl etwas, das den Film in seine Zeit stellt – den Blickwinkel gibt dir die Anfrage vor:
+die Zeit, in der er entstand (was damals los war, wie man Filme sah), die Schauspieler (wo man sie sonst kannte,
+was aus ihnen wurde), die Regie, wie er im Kino lief oder wann und wie er im Fernsehen gezeigt wurde, das Genre
+damals, Synchronisation, Videotheken und VHS. Höchstens ein Halbsatz dazu, worum es grob geht – nie Spoiler.
+Deutsch, du-Form, 3 bis 5 kurze Sätze, im Plauderton. Nutze nur gesichertes Wissen und die gegebenen Angaben;
+erfinde keine Anekdoten, Zahlen, Preise oder Zitate. Weißt du zum vorgegebenen Blickwinkel nichts Sicheres,
+nimm einen anderen, über den du Sicheres weißt – oder erzähl allgemein Verlässliches über das Jahr bzw. das
+Genre zu der Zeit. Keine Werbesprache, keine Links, keine Emojis."""
+KI_BLICKWINKEL = ["die Zeit, in der der Film entstand", "die Schauspieler", "die Regie", "Kino damals",
+                  "der Film im Fernsehen", "das Genre in dieser Zeit", "Videothek und VHS-Zeit"]
+_KI_TEXTE: dict[str, str] = {}
+
+
+def ki_text(video_id: str) -> str | None:
+    """Ein paar Sätze der KI zum Film (gemerkt, solange der Server läuft). None ohne KI oder bei Fehler."""
+    if video_id in _KI_TEXTE:
+        return _KI_TEXTE[video_id]
+    f = db.one("""SELECT f.titel, f.jahr, f.genre, f.fsk, f.regie, f.darsteller, f.rollen, f.imdb_note, f.dauer_s,
+                         v.title AS yt_titel, v.description FROM videothek_filme f JOIN videos v ON v.video_id=f.video_id
+                  WHERE f.video_id=?""", (video_id,))
+    if not f:
+        return None
+    from . import llm
+    angaben = {k: f[k] for k in ("titel", "jahr", "genre", "fsk", "regie", "darsteller", "rollen") if f[k]}
+    if f["imdb_note"]:
+        angaben["imdb_note"] = f["imdb_note"]
+    if f["dauer_s"]:
+        angaben["laenge_min"] = round(f["dauer_s"] / 60)
+    angaben["youtube_titel"] = f["yt_titel"]
+    angaben["blickwinkel"] = random.choice(KI_BLICKWINKEL)
+    beschreibung = re.sub(r"https?://\S+", "", f["description"] or "").strip()[:1200]
+    if beschreibung:
+        angaben["beschreibung_des_uploads"] = beschreibung
+    r = llm.chat_json(KI_SYSTEM, json.dumps(angaben, ensure_ascii=False), timeout=90)
+    text = r.get("text") if isinstance(r, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return None
+    text = re.sub(r"https?://\S+", "", text).strip()[:1200]
+    _KI_TEXTE[video_id] = text
+    return text
