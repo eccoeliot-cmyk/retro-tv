@@ -154,17 +154,21 @@ def zusammenfassung(conn: sqlite3.Connection) -> dict:
 # --------------------------------------------------------------------------- Was gilt als gesehen?
 
 GESEHEN_ZUSTAENDE = ("teilweise_gesehen", "abgeschlossen")
+ZAPPEN_S = 120       # beim Umschalten verlassen und kürzer gesehen: nur reingezappt, darf wiederkommen
 
 
 def gesehen(q) -> dict[str, str]:
     """Wirklich gesehene Videos → wann zuletzt (ISO, UTC). Zählt nur echtes Anschauen: Zustand teilweise
     oder ganz gesehen (bloßes Anspielen < 30 s / < 5 % zählt nicht, nur Eingeplantes auch nicht) und der
-    eingefügte eigene YouTube-Verlauf (Zeit unbekannt → ""). `q` = Abfragefunktion (db.rows oder Transaktion)."""
+    eingefügte eigene YouTube-Verlauf (Zeit unbekannt → ""). Wer beim Umschalten weggeht, hat nur dann nicht
+    gesehen, wenn er kürzer als ZAPPEN_S drin war (durchgezappt) – wer zwei Minuten und mehr geschaut hat, hat es
+    gesehen, auch wenn er danach umschaltet. `q` = Abfragefunktion (db.rows oder Transaktion)."""
     out = {r["video_id"]: "" for r in q("SELECT video_id FROM watch_history WHERE video_id IS NOT NULL")}
     verlassen = umgeschaltet(q)
-    for r in q("SELECT video_id, zustand, zuletzt FROM sehfortschritt WHERE zustand IN (?,?)", GESEHEN_ZUSTAENDE):
-        if r["zustand"] != "abgeschlossen" and r["video_id"] in verlassen:
-            continue                     # beim Umschalten verlassen: kein Urteil, darf wiederkommen
+    for r in q("SELECT video_id, zustand, zuletzt, gesehen_s FROM sehfortschritt WHERE zustand IN (?,?)",
+               GESEHEN_ZUSTAENDE):
+        if r["zustand"] != "abgeschlossen" and r["video_id"] in verlassen and (r["gesehen_s"] or 0) < ZAPPEN_S:
+            continue                     # nur durchgezappt: kein Urteil, darf wiederkommen
         out[r["video_id"]] = r["zuletzt"] or ""
     return out
 

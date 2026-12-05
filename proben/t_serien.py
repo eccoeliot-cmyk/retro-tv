@@ -370,17 +370,21 @@ try:
             c.execute("INSERT INTO events (ts, session_id, video_id, type, position, duration) VALUES (?,?,?,?,?,?)",
                       (db.now_iso(), "probe_umschalten", vid, typ, pos, dauer))
 
-    def teilweise(vid):
+    def teilweise(vid, sek=900):
         with db.tx() as c:
             c.execute("INSERT OR REPLACE INTO sehfortschritt (video_id, zustand, position, dauer, gesehen_s, zuletzt) "
-                      "VALUES (?, 'teilweise_gesehen', 900, 3000, 900, ?)", (vid, db.now_iso()))
-    for vid, letztes in (("probe_um_1", "umschalten"), ("probe_um_2", "skip"), ("probe_um_3", "videothek")):
-        teilweise(vid)
+                      "VALUES (?, 'teilweise_gesehen', ?, 3000, ?, ?)", (vid, sek + 30, sek, db.now_iso()))
+    for vid, letztes, sek in (("probe_um_1", "umschalten", 900), ("probe_um_2", "skip", 900),
+                              ("probe_um_3", "videothek", 900), ("probe_um_4", "umschalten", 60),
+                              ("probe_um_5", "videothek", 90)):
+        teilweise(vid, sek)
         ereignis(vid, "playing", 30)
-        ereignis(vid, "heartbeat", 900)
-        ereignis(vid, letztes, 900)
+        ereignis(vid, "heartbeat", sek)
+        ereignis(vid, letztes, sek)
     g = sv.gesehen(db.rows)
-    pruefe("weggeschaltet nach 15 Min.: zählt nicht als gesehen, darf wiederkommen", "probe_um_1" not in g and "probe_um_3" not in g)
+    pruefe("weggeschaltet nach 15 Min.: zählt als gesehen, kommt nicht wieder", "probe_um_1" in g and "probe_um_3" in g)
+    pruefe("nur 1–2 Min. reingezappt: zählt nicht als gesehen, darf wiederkommen",
+           "probe_um_4" not in g and "probe_um_5" not in g)
     pruefe("übersprungen nach 15 Min.: zählt als gesehen", "probe_um_2" in g)
     ansichten = {v.video_id: v for v in prm._collect_views() if v.video_id.startswith("probe_um_")}
     pruefe("Umschalten ist kein Überspringen und kein Abbruch",
