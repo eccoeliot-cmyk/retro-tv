@@ -224,7 +224,8 @@ Verziehen – das Bild fällt dabei nie aus. Alle drei Einstellungen merkt sich 
 Gemeinsam fernsehen wie früher, ohne Live-Verbindung und ohne Anzeige, wer gerade schaut: Ein Mix legt für eine Woche
 einige Sendungen zu festen Zeiten fest. Bei allen, die ihn übernommen haben, laufen sie zur selben Zeit.
 
-- **Erstellen:** Taste 👥 Freunde am Fernseher (oder `m`) → „Mix erstellen“.
+- **Tasten:** In der normalen Ansicht 👥 Freunde unter dem Bild, in der Fernseher-Ansicht FREUNDE am Gerät (oder `m`). Am Gerät daneben **FIX** mit gelber Leuchtdiode: fixiert alle laufenden Mixe bzw. löst sie.
+- **Erstellen:** Taste Freunde → „Mix erstellen“.
   - Bis zu 7 ungesehene Sendungen nach deinem Geschmack, aus verschiedenen Kanälen.
   - Höchstens eine pro Tag, werktags 18–22 Uhr, am Wochenende 14–22 Uhr.
   - Jede läuft auf einem passenden Sender, der kein reiner Film- oder Seriensender ist.

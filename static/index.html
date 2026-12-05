@@ -356,8 +356,8 @@
   .fb-karte h3 { margin: 0 0 12px; }
   .fb-qr svg { width: 230px; height: 230px; border-radius: 8px; }
   .fb-code { font: 700 46px/1.1 ui-monospace, Consolas, monospace; letter-spacing: .25em; margin: 10px 0 4px; color: var(--accent); }
-  .pt button[data-tv="linear"] em, .pt button[data-tv="programm"] em { display: inline; }
-  .pt button[data-tv="linear"]::after, .pt button[data-tv="programm"]::after { display: none; }
+  .pt button[data-tv="linear"] em, .pt button[data-tv="programm"] em, .pt button[data-tv="freunde"] em, .pt button[data-tv="fix"] em { display: inline; }
+  .pt button[data-tv="linear"]::after, .pt button[data-tv="programm"]::after, .pt button[data-tv="freunde"]::after, .pt button[data-tv="fix"]::after { display: none; }
   .pt button:hover { border-color: #000; background: linear-gradient(#ececec, #bebebe 55%, #a6a6a6); }
   .pt button:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
   .pt button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -642,6 +642,8 @@
       <div class="pt"><span><button data-tv="tv" title="Zurück zur normalen Ansicht (t)" aria-label="Zurück zur normalen Ansicht (t)"><em>TV AUS</em></button><i class="led leer"></i></span></div>
       <div class="pt"><span><button data-tv="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter, man steigt mittendrin ein, und nach einer Pause geht es dort weiter, wo das Programm inzwischen ist; aus = zurück an der Stelle, an der man war, ein anderer Sender beginnt von vorn" aria-label="Lineares Fernsehen ein- oder ausschalten"><em>LINEAR</em></button><i class="led gruen" data-led="linear"></i></span></div>
       <div class="pt"><span><button data-tv="programm" title="Programm komplett neu zusammenstellen – andere Sendungen, andere Filme, andere Serien (die laufende Sendung läuft zu Ende)" aria-label="Programm komplett neu zusammenstellen"><em>PROGRAMM</em></button><i class="led gelb" data-led="programm"></i></span></div>
+      <div class="pt"><span><button data-tv="freunde" title="Freundschafts-Mix: erstellen, QR-Code zeigen, einen Mix von Freunden einfügen (m)" aria-label="Freundschafts-Mix"><em>FREUNDE</em></button><i class="led leer"></i></span></div>
+      <div class="pt"><span><button data-tv="fix" title="Freundes-Mix fixieren: an = auch schon Gesehenes läuft (der gemeinsame Moment geht vor); aus = statt Gesehenem mal etwas ganz anderes" aria-label="Freundes-Mix fixieren"><em>FIX</em></button><i class="led gelb" data-led="fix"></i></span></div>
     </div>
     </div>
     <div class="regale" id="regale"></div>
@@ -1520,6 +1522,8 @@ function pultAktion(k) {
   else if (k === "tv") fernseher(false);
   else if (k === "linear") linearSchalten(!LIN.an);
   else if (k === "programm") programmNeu();
+  else if (k === "freunde") freundeAuf();
+  else if (k === "fix") { freundeFix(); return; }
   else if (k === "videothek") videothek(true);
   else if (k === "video") videoVorspann(!VT.vorspann);
   else if (k === "ki") kiSchalten(KI.an && !KI.bereit ? true : !KI.an);
@@ -1540,7 +1544,7 @@ function osdTaste(k, kiZiel, warAn) {
     antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")),
     vollbild: "VOLLBILD", videothek: "VIDEOTHEK", video: "VHS-VORSPANN " + EIN_AUS(VT.vorspann),
     ki: "KI " + EIN_AUS(kiZiel), speichern: c ? "SPEICHERN" : null, laden: "KASSETTEN",
-    linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …",
+    linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …", freunde: "FREUNDE",
   }[k];
   if (text) osd(text);
 }
@@ -1580,6 +1584,7 @@ async function programmNeu() {
 }
 // Leuchtdioden am Gerät spiegeln den Zustand der Knöpfe
 const TIMER = { ende: null };            // Ausschalt-Timer (unten), hier schon für die Leuchtdioden
+let FR_FIX = false;                      // Leuchtdiode FIX: ein laufender Freundes-Mix ist fixiert
 $("ctrl2").addEventListener("click", (e) => {
   const k = e.target.closest("[data-taste]")?.dataset.taste;
   if (!k) return;
@@ -1591,7 +1596,7 @@ $("ctrl2").addEventListener("click", (e) => {
 function pultLeds() {
   const an = { power: powered, up: $("btn-up").classList.contains("on"), down: $("btn-down").classList.contains("on"),
     merken: $("btn-star").classList.contains("on"), antenne: ANT.an, roehre: document.body.classList.contains("roehre"),
-    video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, timer: !!TIMER.ende, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
+    video: VT.vorspann, ki: KI.an && KI.bereit, linear: LIN.an, programm: PNEU.laeuft, timer: !!TIMER.ende, fix: FR_FIX, speichern: !!(program.current && GS.ids.has(program.current.video_id)) };
   document.querySelectorAll("#tv-pult [data-led]").forEach((l) => l.classList.toggle("an", !!an[l.dataset.led]));
   document.querySelectorAll("#ctrl2 [data-led]").forEach((b) => b.classList.toggle("on", !!an[b.dataset.led]));
   // Fernbedienung (Handy) zeigt dieselben Leuchtdioden: Änderungen sofort melden
@@ -1866,11 +1871,30 @@ $("fenster-zu").onclick = fensterZu;
 // oder Link ausgetauscht, danach ohne Verbindung. Niemand sieht, wer gerade schaut.
 const FR = { mixe: [], offen: null, beenden: null, vorschau: null };
 const WTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+setTimeout(() => frLaden().catch(() => {}), 1500);   // Leuchtdiode FIX beim Start
 const frDatum = (iso) => { const d = new Date(iso); return `${WTAG[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
 const frZeit = (iso) => { const d = new Date(iso); return `${WTAG[d.getDay()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+async function frLaden() {
+  FR.mixe = (await api("/api/freunde")).mixe || [];
+  FR_FIX = FR.mixe.some((m) => m.fixiert);
+  pultLeds();
+}
+// Taste FIX am Gerät: alle laufenden Mixe fixieren bzw. lösen
+async function freundeFix() {
+  try {
+    await frLaden();
+    if (!FR.mixe.length) return osd("KEIN FREUNDES-MIX");
+    const an = !FR_FIX;
+    for (const m of FR.mixe) await api("/api/freunde/fixieren", { schluessel: m.schluessel, an });
+    await frLaden();
+    osd(an ? "FIX AN · GESEHENES BLEIBT" : "FIX AUS · MAL ETWAS NEUES");
+    freundeZeigen();
+    program = await api("/api/program"); renderProgram();
+  } catch (e) { toast(e.message); }
+}
 async function freundeAuf(teilenSchluessel = null) {
   fensterAuf("freunde", "FREUNDE · FREUNDSCHAFTS-MIX");
-  try { FR.mixe = (await api("/api/freunde")).mixe || []; } catch (e) { FR.mixe = []; }
+  try { await frLaden(); } catch (e) { FR.mixe = []; }
   FR.offen = null;
   freundeZeigen();
   if (teilenSchluessel) freundeTeilen(teilenSchluessel);
@@ -1926,7 +1950,7 @@ async function freundeAktion(e) {
     if (a === "neu") {
       toast("Mix wird zusammengestellt …");
       const m = await api("/api/freunde/erstellen", {});
-      FR.mixe = (await api("/api/freunde")).mixe || [];
+      await frLaden();
       freundeZeigen(); freundeTeilen(m.schluessel);
     } else if (a === "pruefen") {
       FR.code = $("fr-code").value.trim();
@@ -1936,7 +1960,7 @@ async function freundeAktion(e) {
     } else if (a === "nehmen" || a === "mischen") {
       const m = await api("/api/freunde/uebernehmen", { code: FR.code, mischen: a === "mischen" });
       FR.vorschau = null;
-      FR.mixe = (await api("/api/freunde")).mixe || [];
+      await frLaden();
       freundeZeigen();
       toast(a === "mischen" ? "Dazugemischt – schick den neuen Code zurück, dann läuft bei euch dasselbe" : "Mix übernommen");
       if (a === "mischen") freundeTeilen(m.schluessel);
@@ -1944,12 +1968,12 @@ async function freundeAktion(e) {
     } else if (a === "verwerfen") { FR.vorschau = null; freundeZeigen(); }
     else if (a === "fix") {
       await api("/api/freunde/fixieren", { schluessel: s, an: b.getAttribute("aria-pressed") !== "true" });
-      FR.mixe = (await api("/api/freunde")).mixe || []; freundeZeigen();
+      await frLaden(); freundeZeigen();
     } else if (a === "teilen") freundeTeilen(s);
     else if (a === "beenden") {
       if (FR.beenden !== s) { FR.beenden = s; return freundeZeigen(); }
       FR.beenden = null;
-      FR.mixe = (await api("/api/freunde/beenden", { schluessel: s })).mixe || [];
+      await api("/api/freunde/beenden", { schluessel: s }); await frLaden();
       freundeZeigen(); toast("Mix beendet");
     } else if (a === "kopieren") {
       const feld = b.previousElementSibling;
