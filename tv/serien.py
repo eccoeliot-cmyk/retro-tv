@@ -24,6 +24,7 @@ from . import db, sehverzeichnis
 FOLGE_MIN_S = 20 * 60            # kürzer: Ausschnitt, Trailer, Clip (Sitcoms wie Sledge Hammer haben ~23 Min.)
 FOLGE_MAX_S = 100 * 60
 SERIE_MIN_FOLGEN = 3
+STAFFEL_MAX_S = 24 * 3600        # Staffel-Video: eine ganze Staffel in einem Video (länger als FOLGE_MAX_S)
 KASSETTE_MIN_FOLGEN = 2
 SUCHE_ABSTAND_H = 1
 SUCHE_ABSTAND_LEER_MIN = 15      # brachte die letzte Suche nichts, kommt die nächste Serie schon bald dran
@@ -32,7 +33,11 @@ SUCHE_KONTINGENT_MAX = 8000      # keine Seriensuche mehr, wenn das Tageskonting
 KANAL_SEITEN_PRO_TAKT = 4        # Upload-Listen: 1 Einheit je 50 Videos (+1 für die Details)
 KANAL_SEITEN_MAX = 40            # höchstens 2000 Uploads je Kanal durchsehen
 KANAL_EINHEITEN_PRO_TAG = 600
-DEUTSCH_BONUS = 2.0              # deutsche Produktionen sind auf deutschem YouTube viel öfter vollständig
+DEUTSCH_BONUS = 3.0              # deutsche Produktionen sind auf deutschem YouTube viel öfter vollständig
+# Ältere Serien stehen oft komplett auf YouTube (Kultserien-Kanäle, Sender-Archive), neue Streaming- und
+# US-Serien fast nie (Suchen nach „Barry“, „Grey's Anatomy“, „Umbrella Academy“ brachten nichts)
+JAHRZEHNT_FAKTOR = {1960: 3.0, 1970: 3.0, 1980: 2.5, 1990: 1.5, 2000: 0.6, 2010: 0.3}
+KANAL_REGEL = 2                  # 2: im Kanal auch weitere Serien mit mindestens SERIE_MIN_FOLGEN Folgen
 OHNE_SUCHE = {"Seifenoper", "Zeichentrickserie"}   # tägliche Soaps und Trickserien: selten ganze, lange Folgen
 JAHRZEHNTE = (1960, 1970, 1980, 1990, 2000, 2010)
 VORSCHLAG_NEU_TAGE = 30          # Wikipedia-Listen monatlich auffrischen
@@ -54,6 +59,13 @@ CREATE TABLE IF NOT EXISTS serien_folgen (
     aufgenommen TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_serien_folgen_schluessel ON serien_folgen(schluessel);
+CREATE TABLE IF NOT EXISTS serien_staffelvideos (  -- ganze Staffel in einem Video: eine Kassette, läuft am Stück
+    video_id    TEXT PRIMARY KEY,
+    schluessel  TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    staffel     INTEGER NOT NULL DEFAULT 1,
+    aufgenommen TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS serien_stand (       -- welche Serie ein Sender gerade zeigt und welche Folge zuletzt lief
     sender      TEXT PRIMARY KEY,
     schluessel  TEXT NOT NULL,
@@ -98,7 +110,8 @@ CREATE TABLE IF NOT EXISTS serien_kanaele (      -- Kanäle mit Serienfolgen: Up
     seiten      INTEGER NOT NULL DEFAULT 0,
     neu         INTEGER NOT NULL DEFAULT 0,
     fertig      TEXT,                   -- ganz durchgesehen
-    seit        TEXT NOT NULL
+    seit        TEXT NOT NULL,
+    regel       INTEGER                 -- nach welcher Regel durchgesehen (KANAL_REGEL); ältere noch einmal
 );
 CREATE TABLE IF NOT EXISTS serien_listen (jahrzehnt INTEGER PRIMARY KEY, stand TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS serien_cover (       -- Kassetten-Cover je Staffel (TMDB, sonst Vorschaubild der 1. Folge)
@@ -114,6 +127,8 @@ CREATE TABLE IF NOT EXISTS serien_cover (       -- Kassetten-Cover je Staffel (T
 
 def init(conn) -> None:
     conn.executescript(SCHEMA)
+    if "regel" not in {r[1] for r in conn.execute("PRAGMA table_info(serien_kanaele)").fetchall()}:
+        conn.execute("ALTER TABLE serien_kanaele ADD COLUMN regel INTEGER")
 
 
 # --------------------------------------------------------------------------- Titel lesen
@@ -129,6 +144,44 @@ NICHT_SERIE = re.compile(r"podcast|talkshow|creepypasta|ganzer film|spielfilm|\b
                          r"walkthrough|hörspiel|hörbuch|asmr|tutorial)\b", re.I)
 _FUELL = re.compile(r"\b(ganze|komplette|volle)\s+(folgen?|episoden?)\b|\b(in )?(hd|4k|full ?hd|deutsch|german|"
                     r"ganze folge|full episode|neu|neue|serie|tv[- ]serie|staffel\s*\d+|season\s*\d+)\b", re.I)
+
+
+_STAFFEL_KOMPLETT = re.compile(
+    r"\b(?:komplette|ganze|gesamte|volle)\s+(?:staffel|season|serie)\b|\b(?:staffel|season)\s*\d{1,2}\s*(?:komplett|complete|"
+    r"am stück|in voller länge)\b|\balle\s+folgen\b|\b(?:folgen?|episoden?)\s*\d{1,3}\s*(?:-|–|bis)\s*\d{1,3}\b|\bmarathon\b", re.I)
+_STAFFEL_FUELL = re.compile(r"\b(?:komplette|ganze|gesamte|volle)\s+(?:staffel|season|serie)\b|\bkomplett\b|\bcomplete\b|"
+                            r"\bam stück\b|\bin voller länge\b|\balle\s+folgen\b|\bmarathon\b|"
+                            r"\b(?:folgen?|episoden?)\s*\d{1,3}\s*(?:-|–|bis)\s*\d{1,3}\b", re.I)
+
+
+def staffel_lesen(titel: str) -> tuple[str, int] | None:
+    """(Serienname, Staffel), wenn der Titel eine ganze Staffel in einem Video ankündigt („Staffel 1 komplett“,
+    „alle Folgen“, „Folge 1–13“, „Marathon“) – die Länge prüft der Aufrufer."""
+    t = titel or ""
+    if not _STAFFEL_KOMPLETT.search(t) or NICHT_SERIE.search(t):
+        return None
+    from .videothek import FILM_UNVOLLSTAENDIG, OHNE_DEUTSCHEN_TON
+    low = t.lower()
+    if OHNE_DEUTSCHEN_TON.search(low) or FILM_UNVOLLSTAENDIG.search(low):
+        return None
+    teile = [s for s in re.split(r"\s*[|｜•·]\s*", t) if s.strip()]
+    for i, seg in enumerate(teile):
+        m = _STAFFEL_KOMPLETT.search(seg) or _STAFFEL.search(seg)
+        if not m:
+            continue
+        st = _STAFFEL.search(t)
+        staffel = int(st.group(1)) if st else 1
+        st_hier = _STAFFEL.search(seg)
+        vorn = seg[:min(m.start(), st_hier.start() if st_hier else m.start())]
+        name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", vorn))
+        if len(name) < 3 and i > 0:
+            name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", teile[i - 1]))
+        if len(name) < 3 and i + 1 < len(teile):
+            name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", teile[i + 1]))
+        if len(name) < 3 or not schluessel(name) or staffel < 1:
+            return None
+        return name, staffel
+    return None
 
 
 def schluessel(name: str) -> str:
@@ -189,7 +242,7 @@ def katalog_auffrischen(erzwingen: bool = False) -> int:
     if not erzwingen and time.time() - _katalog["zeit"] < KATALOG_ABSTAND_S:
         return 0
     _katalog["zeit"] = time.time()
-    bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen")}
+    bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen UNION SELECT video_id FROM serien_staffelvideos")}
     neu = 0
     with db.tx() as conn:
         for v in conn.execute(
@@ -203,7 +256,22 @@ def katalog_auffrischen(erzwingen: bool = False) -> int:
             conn.execute("INSERT OR IGNORE INTO serien_folgen (video_id, schluessel, name, staffel, folge, aufgenommen) "
                          "VALUES (?,?,?,?,?,?)", (v["video_id"], schluessel(f[0]), f[0], f[1], f[2], db.now_iso()))
             neu += 1
+        schon = {r[0] for r in conn.execute("SELECT video_id FROM serien_staffelvideos").fetchall()}
+        for v in conn.execute(
+                "SELECT video_id, title FROM videos WHERE status IN ('geeignet','videothek','serie') AND embeddable=1 "
+                "AND blocked_here=0 AND duration_s > ? AND duration_s <= ?", (FOLGE_MAX_S, STAFFEL_MAX_S)).fetchall():
+            if v["video_id"] in schon:
+                continue
+            s = staffel_lesen(v["title"])
+            if s:
+                _staffelvideo_merken(conn, v["video_id"], schluessel(s[0]), s[0], s[1])
+                neu += 1
     return neu
+
+
+def _staffelvideo_merken(conn, video_id: str, k: str, name: str, staffel: int) -> None:
+    conn.execute("INSERT OR IGNORE INTO serien_staffelvideos (video_id, schluessel, name, staffel, aufgenommen) "
+                 "VALUES (?,?,?,?,?)", (video_id, k, name, staffel, db.now_iso()))
 
 
 def alle() -> dict[str, dict]:
@@ -441,10 +509,11 @@ def wdh_sender(s: dict) -> str | None:
     return (gezielt or eigen or passend)[0]["id"]
 
 
-def wunsch_termin(prof: dict, ab: datetime, conn=None) -> dict | None:
+def wunsch_termin(prof: dict, ab: datetime, conn=None, vorschau: timedelta = timedelta(0)) -> dict | None:
     """Steht auf diesem Sender um `ab` eine Wunschserie an? Auf dem Seriensender täglich die nächste Folge zur
     gewohnten Zeit, auf dem passenden anderen Sender 12 Stunden danach dieselbe Folge noch einmal – aber nur,
-    wenn sie noch nicht gesehen wurde. Liefert {art: 'wunsch'|'wdh', beginn, folge, stand_id} oder None."""
+    wenn sie noch nicht gesehen wurde. Liefert {art: 'wunsch'|'wdh', beginn, folge, stand_id} oder None.
+    `vorschau`: auch Termine, die erst so viel später ins Zeitfenster kommen (damit davor nichts drüberläuft)."""
     q = _leser(conn)
     rows = q("SELECT * FROM serien_wunsch WHERE zeit IS NOT NULL")
     if not rows:
@@ -455,7 +524,7 @@ def wunsch_termin(prof: dict, ab: datetime, conn=None) -> dict | None:
         if prof["id"] == SERIEN_SENDER and prof.get("nur") == "serien":
             for tag in (ab.date() - timedelta(days=1), ab.date(), ab.date() + timedelta(days=1)):
                 beginn = datetime.combine(tag, _hhmm(r["zeit"])).astimezone()
-                if not (beginn - WUNSCH_FENSTER <= ab <= beginn + WUNSCH_FENSTER) or r["vid_ts"] == _utc(beginn):
+                if not (beginn - WUNSCH_FENSTER - vorschau <= ab <= beginn + WUNSCH_FENSTER) or r["vid_ts"] == _utc(beginn):
                     continue
                 if r["vid_ts"] and db.parse_ts(r["vid_ts"]) >= beginn:
                     continue
@@ -467,7 +536,7 @@ def wunsch_termin(prof: dict, ab: datetime, conn=None) -> dict | None:
                     return {"art": "wunsch", "beginn": beginn, "folge": f, "stand_id": stand["sender"]}
         elif r["vid"] and r["vid_ts"] and r["wdh_vid"] != r["vid"]:
             beginn = db.parse_ts(r["vid_ts"]) + WUNSCH_WDH
-            if not (beginn - WUNSCH_FENSTER <= ab <= beginn + WUNSCH_FENSTER):
+            if not (beginn - WUNSCH_FENSTER - vorschau <= ab <= beginn + WUNSCH_FENSTER):
                 continue
             s = alle().get(r["schluessel"])
             if not s or wdh_sender(s) != prof["id"]:
@@ -517,6 +586,34 @@ def kassetten() -> list[dict]:
                         "folgen_nr": [f["folge"] for f in folgen], "genre": "Serie", "jahr": None,
                         "cover": f"/api/videothek/cover?id=serie:{k}:{st}" if (k, st) in covers else None,
                         "bild": (folgen[0]["bild"] or "").replace("mqdefault", "hqdefault") or None})
+    da = {(k["id"].split(":")[1], k["staffel"]) for k in out}
+    for r in staffelvideos():
+        if (r["schluessel"], r["staffel"]) in da:
+            continue                                  # Folgen einzeln vorhanden: die Kassette mit Folgen genügt
+        da.add((r["schluessel"], r["staffel"]))
+        kid = f"serie:{r['schluessel']}:{r['staffel']}"
+        out.append({"id": kid, "titel": f"{r['name']} – Staffel {r['staffel']}", "serie": r["name"],
+                    "staffel": r["staffel"], "folgen": 0, "folgen_nr": [], "staffelvideo": True,
+                    "dauer_s": r["duration_s"], "genre": "Serie", "jahr": None,
+                    "cover": f"/api/videothek/cover?id={kid}" if (r["schluessel"], r["staffel"]) in covers else None,
+                    "bild": (r["thumbnail"] or "").replace("mqdefault", "hqdefault") or None})
+    return out
+
+
+def staffelvideos() -> list[dict]:
+    """Abspielbare Staffel-Videos, je Serie und Staffel das meistgesehene."""
+    rows = db.rows(
+        """SELECT s.video_id, s.schluessel, s.name, s.staffel, v.duration_s, v.thumbnail FROM serien_staffelvideos s
+           JOIN videos v ON v.video_id=s.video_id
+           WHERE v.embeddable=1 AND v.blocked_here=0 AND v.duration_s > ? AND v.duration_s <= ?
+             AND COALESCE(v.exclude_reason,'') NOT IN ('nicht abspielbar','nicht mehr verfügbar')
+             AND v.status IN ('geeignet','videothek','serie')
+           ORDER BY s.schluessel, s.staffel, v.views DESC""", (FOLGE_MAX_S, STAFFEL_MAX_S))
+    out, da = [], set()
+    for r in rows:
+        if (r["schluessel"], r["staffel"]) not in da:
+            da.add((r["schluessel"], r["staffel"]))
+            out.append(r)
     return out
 
 
@@ -529,7 +626,11 @@ def kassette_folgen(kassetten_id: str) -> tuple[dict, list[dict]]:
         raise ValueError("Diese Kassette gibt es nicht.") from None
     s = alle().get(k)
     folgen = [f for f in (s or {}).get("folgen", []) if f["staffel"] == st]
-    if not folgen:
+    if not folgen:                                    # ganze Staffel in einem Video
+        r = next((r for r in staffelvideos() if r["schluessel"] == k and r["staffel"] == st), None)
+        if r:
+            return ({"schluessel": k, "name": r["name"]},
+                    [{"video_id": r["video_id"], "staffel": st, "folge": None, "dauer_s": r["duration_s"]}])
         raise ValueError("Diese Kassette gibt es nicht mehr.")
     return s, folgen
 
@@ -657,7 +758,8 @@ def vorschlaege_auffrischen(holen=None) -> int:
 
 def _bekanntheit(v: dict) -> float:
     kat = set(json.loads(v["kategorien"] or "[]"))
-    return (v["laenge"] or 0) * (DEUTSCH_BONUS if "Fernsehserie (Deutschland)" in kat else 1.0)
+    return ((v["laenge"] or 0) * (DEUTSCH_BONUS if "Fernsehserie (Deutschland)" in kat else 1.0)
+            * JAHRZEHNT_FAKTOR.get(v.get("jahrzehnt"), 1.0))
 
 
 def naechste_suche() -> dict | None:
@@ -719,6 +821,34 @@ def _folge_aufnehmen(conn, d: dict, f: tuple, k: str, name: str, sender: str, qu
                  (d["video_id"], k, name, f[1], f[2], (sender or "").split("#")[0] or None, db.now_iso()))
 
 
+def _als_staffelvideo(d: dict) -> tuple | None:
+    """(name, staffel), wenn das Video eine ganze Staffel am Stück ist."""
+    from .videothek import _deutsch
+    if not (FOLGE_MAX_S < (d.get("duration_s") or 0) <= STAFFEL_MAX_S):
+        return None
+    if not (d.get("embeddable") and not d.get("blocked_here") and (d.get("live") or "none") == "none"):
+        return None
+    s = staffel_lesen(d.get("title") or "")
+    return s if s and _deutsch(d) else None
+
+
+def _video_anlegen(conn, d: dict, quelle: str, im_archiv: set[str]) -> None:
+    if d["video_id"] in im_archiv:
+        return
+    ts = db.now_iso()
+    conn.execute(
+        """INSERT INTO videos (video_id, channel_id, channel_title, title, description, published_at,
+               duration_s, embeddable, blocked_here, live, views, thumbnail, format, topics, status,
+               source, first_seen, last_checked, lang)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'serie','[]','serie',?,?,?,?)
+           ON CONFLICT(video_id) DO NOTHING""",
+        (d["video_id"], d.get("channel_id"), d.get("channel_title"), d.get("title"), d.get("description"),
+         d.get("published_at"), d.get("duration_s"), int(bool(d.get("embeddable"))),
+         int(bool(d.get("blocked_here"))), d.get("live"), d.get("views"), d.get("thumbnail"),
+         quelle, ts, ts, d.get("lang") or None))
+    im_archiv.add(d["video_id"])
+
+
 def _als_folge(d: dict) -> tuple | None:
     """(name, staffel, folge), wenn das Video als ganze Serienfolge taugt."""
     from .videothek import _deutsch
@@ -736,8 +866,9 @@ def _gehoert_zu(k: str, g: str) -> bool:
 
 def _kanal_merken(conn, channel_id: str, k: str, name: str, sender: str) -> None:
     if channel_id:
-        conn.execute("INSERT OR IGNORE INTO serien_kanaele (channel_id, schluessel, name, sender, seit) VALUES (?,?,?,?,?)",
-                     (channel_id, k, name, (sender or "").split("#")[0] or None, db.now_iso()))
+        conn.execute("INSERT OR IGNORE INTO serien_kanaele (channel_id, schluessel, name, sender, seit, regel) "
+                     "VALUES (?,?,?,?,?,?)", (channel_id, k, name, (sender or "").split("#")[0] or None, db.now_iso(),
+                                             KANAL_REGEL))
 
 
 def suchen(youtube) -> str | None:
@@ -751,7 +882,7 @@ def suchen(youtube) -> str | None:
     try:
         ids = youtube.search_ids(plan["query"], 50, None, None, "long")
         treffer = len(ids)
-        bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen")}
+        bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen UNION SELECT video_id FROM serien_staffelvideos")}
         im_archiv = {r["video_id"] for r in db.rows("SELECT video_id FROM videos")}
         ids = [i for i in ids if i not in bekannt]
         details = youtube.video_details(ids) if ids else []
@@ -759,6 +890,12 @@ def suchen(youtube) -> str | None:
             for d in details:
                 f = _als_folge(d)
                 if not f:
+                    sv = _als_staffelvideo(d)
+                    if sv and (not plan.get("gezielt") or _gehoert_zu(schluessel(sv[0]), plan["gezielt"])):
+                        k, name = (plan["gezielt"], plan["name"]) if plan.get("gezielt") else (schluessel(sv[0]), sv[0])
+                        _video_anlegen(conn, d, f"serie:{plan['sender']}:{plan['query']}", im_archiv)
+                        _staffelvideo_merken(conn, d["video_id"], k, name, sv[1])
+                        neu += 1
                     continue
                 k, name = schluessel(f[0]), f[0]
                 if plan.get("gezielt"):          # gezielte Suche: nur Folgen genau dieser Serie, unter ihrem Namen
@@ -784,6 +921,9 @@ def suchen(youtube) -> str | None:
 def kanaele_vormerken() -> None:
     """Kanäle, aus denen schon Folgen bekannter Serien stammen, zur Durchsicht vormerken."""
     with db.tx() as conn:
+        # Kanäle, die schon ganze Folgen lieferten, nach der neuen Regel noch einmal durchsehen
+        conn.execute("UPDATE serien_kanaele SET seite=NULL, seiten=0, fertig=NULL, regel=? "
+                     "WHERE COALESCE(regel, 1) < ? AND neu > 0", (KANAL_REGEL, KANAL_REGEL))
         wiki = _vorschlag_schluessel(conn)
         for r in conn.execute(
                 """SELECT v.channel_id, f.schluessel, f.name, f.sender, COUNT(*) AS n FROM serien_folgen f
@@ -811,9 +951,10 @@ def kanaele_durchsehen(youtube) -> str | None:
         return None
     wiki = _vorschlag_schluessel()
     namen = {r["schluessel"]: r["name"] for r in db.rows("SELECT schluessel, name FROM serien_vorschlaege")}
-    bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen")}
+    bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen UNION SELECT video_id FROM serien_staffelvideos")}
     im_archiv = {r["video_id"] for r in db.rows("SELECT video_id FROM videos")}
     seite, seiten, neu, fertig = kanal["seite"], kanal["seiten"], 0, False
+    unbekannt: dict[str, list] = {}               # andere Serien des Kanals: erst ab SERIE_MIN_FOLGEN Folgen
     for _ in range(KANAL_SEITEN_PRO_TAKT):
         ids, seite = youtube.uploads_seite(kanal["channel_id"], seite)
         seiten += 1
@@ -823,6 +964,15 @@ def kanaele_durchsehen(youtube) -> str | None:
             for d in details:
                 f = _als_folge(d)
                 if not f:
+                    sv = _als_staffelvideo(d)        # Kanal mit ganzen Folgen: Staffel-Videos dort sind meist echt
+                    if sv and len(schluessel(sv[0])) >= 4:
+                        k = schluessel(sv[0])
+                        k, name = ((kanal["schluessel"], kanal["name"]) if kanal["schluessel"]
+                                   and _gehoert_zu(k, kanal["schluessel"]) else (k, sv[0]))
+                        _video_anlegen(conn, d, f"serie:kanal:{kanal['channel_id']}", im_archiv)
+                        _staffelvideo_merken(conn, d["video_id"], k, name, sv[1])
+                        bekannt.add(d["video_id"])
+                        neu += 1
                     continue
                 k = schluessel(f[0])
                 if kanal["schluessel"] and _gehoert_zu(k, kanal["schluessel"]):
@@ -831,7 +981,9 @@ def kanaele_durchsehen(youtube) -> str | None:
                     g = next((w for w in (k, " ".join(k.split()[:3]), " ".join(k.split()[:2]), k.split()[0] if k else "")
                               if w in wiki and len(w) >= 4), None)
                     if not g:
-                        continue                  # unbekannter Titel mit „Folge 3“: eher Doku-Reihe oder Clip
+                        if len(k) >= 4:
+                            unbekannt.setdefault(k, []).append((d, f))
+                        continue                  # einzelner Titel mit „Folge 3“: eher Doku-Reihe oder Clip
                     k, name = g, namen.get(g, f[0])
                 _folge_aufnehmen(conn, d, f, k, name, kanal["sender"], f"serie:kanal:{kanal['channel_id']}", im_archiv)
                 bekannt.add(d["video_id"])
@@ -840,6 +992,16 @@ def kanaele_durchsehen(youtube) -> str | None:
             fertig = True
             break
     with db.tx() as conn:
+        for k, liste in unbekannt.items():
+            schon = conn.execute("SELECT COUNT(DISTINCT f.staffel || '-' || f.folge) FROM serien_folgen f JOIN videos v "
+                                 "ON v.video_id=f.video_id WHERE f.schluessel=? AND v.channel_id=?",
+                                 (k, kanal["channel_id"])).fetchone()[0]
+            if schon + len({(f[1], f[2]) for _, f in liste}) < SERIE_MIN_FOLGEN:
+                continue
+            name = Counter(f[0] for _, f in liste).most_common(1)[0][0]
+            for d, f in liste:
+                _folge_aufnehmen(conn, d, f, k, name, kanal["sender"], f"serie:kanal:{kanal['channel_id']}", im_archiv)
+                neu += 1
         conn.execute("UPDATE serien_kanaele SET seite=?, seiten=?, neu=neu+?, fertig=? WHERE channel_id=?",
                      (None if fertig else seite, seiten, neu, db.now_iso() if fertig else None, kanal["channel_id"]))
     if neu:

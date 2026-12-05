@@ -254,12 +254,17 @@ def offen(prof: dict, jetzt: datetime | None = None) -> list[dict]:
     jetzt = (jetzt or db.now()).astimezone(timezone.utc)
     rows = db.rows("SELECT * FROM sendeplaetze WHERE sender=? AND status='vorgemerkt' AND beginn >= ? ORDER BY beginn",
                    (prof["id"], (jetzt - VERSPAETUNG_MAX).isoformat(timespec="seconds")))
-    drin = {(r["video_id"], r["kind"]) for r in db.rows(
-        "SELECT video_id, kind FROM program_schedule WHERE kind IN ('spielfilm','serie') AND status != 'verworfen' "
-        "AND created_at >= ?", ((jetzt - timedelta(days=2)).isoformat(timespec="seconds"),))}
+    # schon eingeplant = nach dem Vormerken dieses Platzes ins Programm gekommen; dass derselbe Film vorgestern
+    # schon einmal gesendet (aber nicht gesehen) wurde, zählt nicht – sonst fiele der Platz stillschweigend aus
+    drin: dict[tuple, str] = {}
+    for r in db.rows("SELECT video_id, kind, MAX(created_at) AS t FROM program_schedule WHERE kind IN ('spielfilm','serie') "
+                     "AND status != 'verworfen' AND created_at >= ? GROUP BY video_id, kind",
+                     ((jetzt - timedelta(days=2)).isoformat(timespec="seconds"),)):
+        drin[(r["video_id"], r["kind"])] = r["t"]
     out = []
     for r in rows:
-        if (r["video_id"], r["art"]) in drin:
+        t = drin.get((r["video_id"], r["art"]))
+        if t and t >= (r["stand"] or ""):
             continue
         r["info"] = json.loads(r["info"] or "{}")
         r["beginn_dt"] = db.parse_ts(r["beginn"])

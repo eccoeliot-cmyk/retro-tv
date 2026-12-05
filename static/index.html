@@ -1858,6 +1858,7 @@ async function videothek(an) {
 function filmName(f) {
   return esc(f.titel) + (f.jahr ? ` (${f.jahr})` : "") + (f.genre ? ` · ${esc(f.genre)}` : "") +
     (f.folgen ? ` · ${f.folgen} Folgen (${f.folgen_nr[0]}–${f.folgen_nr[f.folgen_nr.length - 1]}), laufen nacheinander` : "") +
+    (f.staffelvideo ? ` · ganze Staffel in einem Video (${String(Math.round((f.dauer_s || 0) / 360) / 10).replace(".", ",")} Std.)` : "") +
     (f.regie ? ` · Regie: ${esc(f.regie)}` : "") + (f.darsteller ? ` · mit ${esc(f.darsteller.split(", ").slice(0, 3).join(", "))}` : "") +
     (f.imdb != null ? ` · IMDb ${zahlDe(f.imdb.toFixed(1))}/10 (${stimmenDe(f.imdb_stimmen)} Stimmen)` : "") +
     (f.tmdb != null && f.tmdb_stimmen ? ` · TMDB ${zahlDe(f.tmdb.toFixed(1))}/10 (${stimmenDe(f.tmdb_stimmen)} Stimmen)` : "");
@@ -1912,7 +1913,7 @@ function genreLegende() {
   // Bestand: wie viele Filme im Regal stehen und wie viele davon ein echtes Cover (Kinoplakat) haben
   const mitCover = VT.alle.filter((f) => f.cover).length;
   const deutsch = VT.alle.filter((f) => f.cover && f.cover_de).length;
-  const kassettenN = VT.alle.filter((f) => f.folgen).length;
+  const kassettenN = VT.alle.filter((f) => f.serie).length;
   const bestand = `<span class="bestand">${VT.alle.length - kassettenN} FILME` +
     (kassettenN ? ` · ${kassettenN} SERIEN-KASSETTEN` : "") + ` · ${mitCover} MIT ECHTEM COVER (${deutsch} DEUTSCH) · NOTEN AUF DEM COVER: TMDB/IMDB` +
     (VT.nurGenre && !VT.suche.trim() ? ` · ${VT.filme.length} ${esc(VT.nurGenre.toUpperCase())}` : "") + `</span>`;

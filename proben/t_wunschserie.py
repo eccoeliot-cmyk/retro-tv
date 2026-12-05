@@ -159,6 +159,9 @@ try:
     planner.fill(UHR["t"])
     plan = geplant("truecrime")
     b = beginn_von(UHR["t"], plan, "probe_wk_2")
+    if b is None:                                     # zur Klärung
+        print("     Plan:", [(r["kind"], int(r["duration_s"] // 60), r["reason"][:40]) for r in plan])
+        print("     Termin:", serien.wunsch_termin(tc, W2), dict(db.one("SELECT * FROM serien_wunsch")))
     pruefe("Folge 2 als Wiederholung eingeplant", any(r["video_id"] == "probe_wk_2" and r["reason"].startswith("Wiederholung · Serie")
                                                      for r in plan))
     pruefe("zu ähnlicher Zeit (spätestens zur Zeit, höchstens 45 Min. früher)",

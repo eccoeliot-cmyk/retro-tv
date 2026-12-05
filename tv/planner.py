@@ -571,10 +571,20 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
                     continue
                 if passend:
                     pool = passend                    # bis zum festen Platz nur, was noch davor passt
+            w = _wunsch(prof, end, conn, vorschau=WUNSCH_VORSCHAU)
+            if w:
+                frueh = end >= w["beginn"] - serien.WUNSCH_FENSTER         # im Zeitfenster „ähnliche Zeit“
+                davor = [v for v in pool if end + timedelta(seconds=v["duration_s"] or 0) <= w["beginn"] + sendeplaetze.VORLAUF]
+                if end >= w["beginn"] - sendeplaetze.VORLAUF or (frueh and not davor):
+                    end = _wunsch_einplanen(w, prof, end, ctx, conn)
+                    cands = [c for c in cands if c["video_id"] != w["folge"]["video_id"]]
+                    added += 1
+                    continue
+                if davor:
+                    pool = davor                      # bis zur Wunschfolge nur, was rechtzeitig endet
             choice = _choose(pool, ctx, profile, interests, now, share, at=end,
                              resume_first=resume_first and added == 0 and n_planned == 0)
-            w = _wunsch(prof, end, conn)
-            if w and (end >= w["beginn"] - sendeplaetze.VORLAUF or not choice or _schwach(choice, pool)):
+            if w and end >= w["beginn"] - serien.WUNSCH_FENSTER and (not choice or _schwach(choice, pool)):
                 end = _wunsch_einplanen(w, prof, end, ctx, conn)   # ersetzt, was gerade wenig zählt
                 cands = [c for c in cands if c["video_id"] != w["folge"]["video_id"]]
                 added += 1
@@ -595,9 +605,12 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
     return added
 
 
-def _wunsch(prof: dict, at: datetime, conn) -> dict | None:
+WUNSCH_VORSCHAU = timedelta(hours=3)   # so weit voraus wird auf eine anstehende Wunschfolge Rücksicht genommen
+
+
+def _wunsch(prof: dict, at: datetime, conn, vorschau: timedelta = timedelta(0)) -> dict | None:
     try:
-        return serien.wunsch_termin(prof, at, conn)
+        return serien.wunsch_termin(prof, at, conn, vorschau)
     except Exception as e:                                # darf die übrige Planung nie aufhalten
         print(f"Wunschserie: {type(e).__name__}: {e}")
         return None
@@ -993,12 +1006,13 @@ def _kassette_abspielen(kassetten_id: str) -> list[int]:
     with db.tx() as conn:
         conn.execute("UPDATE program_schedule SET status='unterbrochen', ended_at=? WHERE status='laeuft'", (db.now_iso(),))
         conn.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geplant'")
-        ziel = serien.aus_videothek(s, folgen[0], conn)
+        ziel = serien.aus_videothek(s, folgen[0], conn) if folgen[0]["folge"] else None   # Staffel-Video: nur abspielen
         KASSETTE_HINWEIS["text"] = f"{s['name']} läuft ab jetzt auch auf {ziel} weiter." if ziel else None
         for f in folgen[:KASSETTE_MAX_FOLGEN]:
             cur = conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, block, sender) "
                                "VALUES (?, 'film', ?, 'geplant', ?,?,?)",
-                               (f["video_id"], f"Videothek · {s['name']} · Staffel {f['staffel']}, Folge {f['folge']}",
+                               (f["video_id"], f"Videothek · {s['name']} · Staffel {f['staffel']}, " +
+                                (f"Folge {f['folge']}" if f["folge"] else "ganze Staffel"),
                                 db.now_iso(), block, prof["id"]))
             ids.append(cur.lastrowid)
     _promote_next()

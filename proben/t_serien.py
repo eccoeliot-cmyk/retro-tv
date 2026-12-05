@@ -218,6 +218,9 @@ try:
     planner.fill(jetzt)
     plan = anfaenge(jetzt, geplant("truecrime"))
     filme = [(r, t) for r, t in plan if r["kind"] == "spielfilm"]
+    if not (filme and lokal(22, 42) <= filme[0][1] <= lokal(23, 5)):       # selten: zur Klärung den Plan zeigen
+        print("     Plan:", [(r["kind"], int(r["duration_s"] // 60), t.strftime("%H:%M"), r["reason"][:40]) for r, t in plan])
+        print("     Plätze:", [(x["beginn"], x["art"], x["status"]) for x in db.rows("SELECT * FROM sendeplaetze WHERE sender='truecrime'")])
     pruefe("True-Crime-Film um 22:45 eingeplant (höchstens 3 Min. früher, bis 20 Min. später)",
            filme and lokal(22, 42) <= filme[0][1] <= lokal(23, 5))
     pruefe("Begründung nennt Spielfilm und Titel", filme and filme[0][0]["reason"].startswith("Spielfilm ·"))
@@ -225,6 +228,22 @@ try:
     pruefe("Programmvorschau zeigt den 22-Uhr-Film noch nicht doppelt (direkt nach einem Film fällt er aus)",
            sum(1 for r, _ in plan if r["kind"] == "spielfilm") <= 2)
     pruefe("Vorschau später am Abend: vorgemerkte Plätze erscheinen", isinstance(vorschau["later"], list))
+    with db.tx() as c:                       # Film lief gestern schon (nicht gesehen) und ist heute wieder vorgemerkt
+        c.execute("INSERT INTO sendeplaetze (sender, beginn, art, video_id, titel, info, status, stand) "
+                  "VALUES ('truecrime', ?, 'spielfilm', 'probe_film_alt', 'Probefilm', '{}', 'vorgemerkt', ?)",
+                  (lokal(9, 0, tage=4).astimezone(timezone.utc).isoformat(timespec="seconds"), db.now_iso()))
+        c.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, sender) "
+                  "VALUES ('probe_film_alt', 'spielfilm', 'Probe', 'gesendet', ?, 'truecrime')",
+                  ((db.now() - timedelta(days=1)).isoformat(timespec="seconds"),))
+    offen_ids = lambda: {r["video_id"] for r in sp.offen(sd.profil("truecrime"))}   # noqa: E731
+    pruefe("gestern schon gesendeter Film: Platz bleibt (fällt nicht stillschweigend aus)", "probe_film_alt" in offen_ids())
+    with db.tx() as c:
+        c.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, sender) "
+                  "VALUES ('probe_film_alt', 'spielfilm', 'Probe', 'geplant', ?, 'truecrime')", (db.now_iso(),))
+    pruefe("eingeplant: Platz ist erledigt", "probe_film_alt" not in offen_ids())
+    with db.tx() as c:
+        c.execute("DELETE FROM program_schedule WHERE video_id='probe_film_alt'")
+        c.execute("DELETE FROM sendeplaetze WHERE video_id='probe_film_alt'")
 
     with db.tx() as c:
         c.execute("UPDATE program_schedule SET status='verworfen' WHERE status IN ('laeuft','geplant')")
@@ -325,8 +344,11 @@ try:
         n = c.execute("SELECT COUNT(*) FROM serien_suchen").fetchone()[0]
         if n % 2:
             c.execute("INSERT INTO serien_suchen (ts, sender, query, treffer, neu) VALUES ('2000-01-01T00:00:00+00:00', 'x', 'x', 0, 0)")
-    pruefe("deutsche Serie zählt doppelt", serien._bekanntheit({"kategorien": '["Fernsehserie (Deutschland)"]', "laenge": 100})
-           == 2 * serien._bekanntheit({"kategorien": "[]", "laenge": 100}))
+    pruefe("deutsche Serie zählt dreifach", serien._bekanntheit({"kategorien": '["Fernsehserie (Deutschland)"]', "laenge": 100})
+           == 3 * serien._bekanntheit({"kategorien": "[]", "laenge": 100}))
+    pruefe("alte Serie vor neuer Streamingserie (gleich bekannt)",
+           serien._bekanntheit({"kategorien": "[]", "laenge": 100, "jahrzehnt": 1970})
+           > 5 * serien._bekanntheit({"kategorien": "[]", "laenge": 100, "jahrzehnt": 2010}))
     such = serien.naechste_suche()
     pruefe("bekannteste deutsche Serie zuerst, Seifenopern nicht", such and such["vorschlag"] == "probeheimat")
     vor = lambda m: (db.now() - timedelta(minutes=m)).isoformat(timespec="seconds")
@@ -343,9 +365,10 @@ try:
         return {"video_id": vid, "title": titel, "duration_s": dauer, "embeddable": True, "blocked_here": False,
                 "live": "none", "lang": "de", "channel_id": "UCprobekanal", "channel_title": "Kultserien"}
     alle_det = {d["video_id"]: d for d in [det(f"pk_{i}", f"Probewache Staffel 2 Folge {i}") for i in range(1, 5)]
+                + [det(f"pk_kk_{i}", f"Kultkiste Folge {i} | ganze Folge") for i in range(1, 4)]
                 + [det("pk_x", "Probeheimat Folge 3"), det("pk_y", "Irgendwas Folge 2"),
                    det("pk_kurz", "Probewache Staffel 2 Folge 9", 10 * 60)]}
-    seiten = {None: (["pk_1", "pk_2", "pk_x", "pk_y"], "s2"), "s2": (["pk_3", "pk_4", "pk_kurz"], None)}
+    seiten = {None: (["pk_1", "pk_2", "pk_x", "pk_y", "pk_kk_1"], "s2"), "s2": (["pk_3", "pk_4", "pk_kurz", "pk_kk_2", "pk_kk_3"], None)}
     abrufe = []
     fake = types.SimpleNamespace(
         uploads_seite=lambda ch, seite=None: (abrufe.append((ch, seite)), seiten[seite])[1],
@@ -361,10 +384,42 @@ try:
                                                                  for i in range(1, 5)))
     pruefe("andere bekannte Serie im selben Kanal auch", folgen.get("pk_x", {}).get("schluessel") == "probeheimat")
     pruefe("unbekannte Titel und zu Kurzes nicht", "pk_y" not in folgen and "pk_kurz" not in folgen)
+    pruefe("weitere Serie des Kanals mit 3 Folgen übernommen (auch ohne Wikipedia)",
+           all(folgen.get(f"pk_kk_{i}", {}).get("schluessel") == "kultkiste" for i in range(1, 4)))
     pruefe("Kanal als fertig vermerkt", db.one("SELECT fertig FROM serien_kanaele WHERE channel_id='UCprobekanal'")["fertig"])
-    pruefe("Meldung nennt die neuen Folgen", meldung and "5 neue Folgen" in meldung)
+    pruefe("Meldung nennt die neuen Folgen", meldung and "8 neue Folgen" in meldung)
     pruefe("Staffel 2 von Probewache wird eine Kassette",
            any(k["id"] == "serie:probewache:2" for k in serien.kassetten()))
+
+    print("9e. Ganze Staffel in einem Video")
+    pruefe("„Staffel 2 komplett“, „alle Folgen am Stück“, „Folge 1-6“ erkannt",
+           serien.staffel_lesen("Auf Achse - Staffel 2 komplett | Ganze Folgen deutsch") == ("Auf Achse", 2)
+           and serien.staffel_lesen("Pumuckl alle Folgen am Stück") == ("Pumuckl", 1)
+           and serien.staffel_lesen("Der Bergdoktor Folge 1-6") == ("Der Bergdoktor", 1))
+    pruefe("Best of / einzelne Folge: kein Staffel-Video", serien.staffel_lesen("Best of Staffel 1 komplett") is None
+           and serien.staffel_lesen("Probewache Staffel 1 Folge 3") is None)
+    with db.tx() as c:
+        folge_einfuegen(c, "probe_sv_1", "Probefarm – Komplette Staffel 2 (deutsch)", 6 * 3600)
+        folge_einfuegen(c, "probe_sv_kurz", "Probekurz Staffel 1 komplett", 30 * 60)
+    serien.katalog_auffrischen(erzwingen=True)
+    kass = {k["id"]: k for k in serien.kassetten()}
+    sv = kass.get("serie:probefarm:2")
+    pruefe("Staffel-Video wird eine Kassette (läuft 6 Std.)", sv and sv["staffelvideo"] and sv["dauer_s"] == 6 * 3600
+           and sv["titel"] == "Probefarm – Staffel 2")
+    pruefe("30 Minuten sind keine ganze Staffel", not any(k.startswith("serie:probekurz") for k in kass))
+    with db.tx() as c:
+        c.execute("UPDATE program_schedule SET status='verworfen' WHERE status IN ('laeuft','geplant')")
+        sd.setzen(c, "haupt")
+    sd._aktiv.update(wert=None, bis=0.0)
+    planner.videothek_abspielen("serie:probefarm:2")
+    rows = [r for r in geplant() if r["kind"] == "film"]
+    pruefe("spielt das eine Video am Stück", rows and rows[0]["video_id"] == "probe_sv_1"
+           and rows[0]["reason"] == "Videothek · Probefarm · Staffel 2, ganze Staffel"
+           and sum(r["video_id"] == "probe_sv_1" for r in rows) == 1)
+    pruefe("keine Übernahme auf den Seriensender (keine einzelnen Folgen)",
+           planner.KASSETTE_HINWEIS["text"] is None and not db.one("SELECT 1 AS x FROM serien_wunsch WHERE schluessel='probefarm'"))
+    with db.tx() as c:
+        c.execute("UPDATE program_schedule SET status='verworfen' WHERE status IN ('laeuft','geplant')")
 
     print("9d. Umschalten ist kein Überspringen")
     from tv import profile as prm, sehverzeichnis as sv
