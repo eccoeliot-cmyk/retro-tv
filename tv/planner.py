@@ -648,7 +648,7 @@ def _next_still_fits(nxt: dict, now: datetime, avoid_topics: set[str]) -> bool:
     """Darf das feste „Danach“ bleiben? Nicht, wenn eine Regieanweisung oder Sperre es inzwischen trifft."""
     v = db.one("""SELECT v.topics, v.channel_id, v.status, v.format, v.duration_s, c.status AS cstatus FROM videos v
                   LEFT JOIN channels c ON c.channel_id=v.channel_id WHERE v.video_id=?""", (nxt["video_id"],))
-    if not v or v["status"] != "geeignet" or v["cstatus"] == "ausgeschlossen":
+    if not v or v["status"] not in ("geeignet", "freunde") or v["cstatus"] == "ausgeschlossen":
         return False
     topics = set(json.loads(v["topics"] or "[]"))
     for d in active_directives(now):

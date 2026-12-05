@@ -185,6 +185,34 @@ def _meldung() -> dict | None:
             "ts": m.get("ts") if isinstance(m.get("ts"), (int, float)) else 0}
 
 
+def mix_vom_handy(code: str, aktion: str, raster=None) -> tuple[dict, int]:
+    """Freundes-Mix, den das Handy gelesen (Foto → Raster) oder eingefügt hat. Nur ein gültiger Mix-Code wird
+    angenommen – alles andere (fremde Links, Texte, andere QR-Codes) lehnt freunde.lesen() ab; geöffnet wird nichts."""
+    from . import freunde, planner, qr, youtube
+    if raster:
+        if not isinstance(raster, list):
+            return {"error": "ungültige Anfrage"}, 400
+        try:
+            code = qr.raster_lesen(raster)[:2000]
+        except ValueError:
+            return {"error": "Kein QR-Code erkannt – bitte näher und gerade noch einmal fotografieren."}, 400
+    try:
+        if aktion == "pruefen":
+            return freunde.vorschau(code), 200
+        if aktion not in ("uebernehmen", "mischen"):
+            return {"error": "unbekannt"}, 400
+        mix = freunde.uebernehmen(code, aktion == "mischen")
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    except youtube.YouTubeError as e:
+        return {"error": f"YouTube: {e}"}, 502
+    planner.replan()
+    _melden({"taste": "_mix", "schluessel": mix["schluessel"], "gemischt": aktion == "mischen"})
+    a = freunde.ansicht(mix)
+    return {"schluessel": mix["schluessel"], "sendungen": len(a["sendungen"]), "runde": a["runde"],
+            "link": freunde.link(a["code"]) if aktion == "mischen" else None}, 200
+
+
 # --------------------------------------------------------------------------- Heimnetz-Zugang
 
 FB_STATIC = STATIC / "fernbedienung"
@@ -232,7 +260,7 @@ class _FBHandler(BaseHTTPRequestHandler):
 
     def _lesen(self) -> dict:
         n = int(self.headers.get("Content-Length") or 0)
-        if n < 0 or n > 4096:
+        if n < 0 or n > 65536:            # Foto-Raster eines QR-Codes passen gut hinein
             raise ValueError("zu groß")
         d = json.loads(self.rfile.read(n) or b"{}")
         if not isinstance(d, dict):
@@ -283,6 +311,9 @@ class _FBHandler(BaseHTTPRequestHandler):
             return self._json({"ok": True})
         if pfad == "/fb/api/zustand":
             return self._json(zustand_fuer_handy())
+        if pfad == "/fb/api/mix":
+            return self._json(*mix_vom_handy(str(d.get("code") or "")[:2000], str(d.get("aktion") or "pruefen"),
+                                             d.get("raster")))
         self._json({"error": "unbekannt"}, 404)
 
 

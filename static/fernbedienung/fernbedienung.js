@@ -159,6 +159,7 @@ async function taste(k) {
   ir();
   if (FB.eingabe !== null) return kopplungTaste(k);
   if (!FB.token) return kopplungStarten();
+  if (k === "mix") return mixOeffnen();                 // Freundes-Mix: Fenster auf dem Handy, nichts an den TV
   try {
     await senden("/fb/api/taste", { token: FB.token, taste: k }, 4000);
     setTimeout(zustandHolen, ["power", "ch+", "ch-", "skip"].includes(k) || /^\d$/.test(k) ? 1200 : 400);
@@ -255,6 +256,7 @@ function geraeteName() {
 
 // ------------------------------------------------------------------ Tasten
 function bedienen(e) {
+  if (e.target.closest("#mixfenster")) return;           // eigenes Fenster: normale Knöpfe und Eingabe
   const k = document.body.classList;
   if (k.contains("eng") && k.contains("mehr") && k.contains("alt") && !e.target.closest("#zusatz")) {   // Fach zu
     e.preventDefault();
@@ -276,6 +278,139 @@ function bedienen(e) {
 }
 document.addEventListener("pointerdown", bedienen);
 document.addEventListener("click", (e) => { if (e.target.closest("[data-k]")) e.preventDefault(); });
+
+// ------------------------------------------------------------------ Freundes-Mix
+// QR-Code eines Freundes fotografieren (oder Link einfügen). Das Handy findet nur das Punkteraster des Codes;
+// entschlüsselt und geprüft wird am PC. Angenommen wird ausschließlich ein Freundes-Mix – geöffnet wird nie etwas.
+const MIX = { daten: null };
+const mixEl = (n) => document.querySelector(`#mixfenster [data-mix="${n}"]`);
+
+function mixSchritt(name) {
+  for (const d of document.querySelectorAll("#mixfenster .schritt")) d.classList.toggle("an", d.dataset.schritt === name);
+}
+function mixStatus(text, art = "") {
+  const s = mixEl("status");
+  s.textContent = text;
+  s.className = "status " + art;
+}
+function mixOeffnen() {
+  MIX.daten = null;
+  mixEl("text").value = "";
+  mixSchritt("lesen");
+  mixStatus("");
+  document.body.classList.remove("mehr");
+  $("#mixfenster").classList.add("offen");
+}
+function mixZu() { $("#mixfenster").classList.remove("offen"); }
+
+function mixFehler(e) {
+  if (e.name === "AbortError" || e instanceof TypeError) return "Fernseher nicht erreichbar – ist der PC an?";
+  return e.message || "Das hat nicht geklappt.";
+}
+
+function bildLaden(datei) {
+  const perImg = () => new Promise((ok, fehl) => {
+    const u = URL.createObjectURL(datei), i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); ok(i); };
+    i.onerror = () => { URL.revokeObjectURL(u); fehl(new Error("Bild")); };
+    i.src = u;
+  });
+  if (window.createImageBitmap) return createImageBitmap(datei, { imageOrientation: "from-image" }).catch(perImg);
+  return perImg();
+}
+
+function grauVon(bild, max) {
+  const f = Math.min(1, max / Math.max(bild.width, bild.height));
+  const w = Math.max(1, Math.round(bild.width * f)), h = Math.max(1, Math.round(bild.height * f));
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(bild, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, grau = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) grau[i] = (px[4 * i] * 77 + px[4 * i + 1] * 150 + px[4 * i + 2] * 29) >> 8;
+  return { grau, w, h };
+}
+
+async function mixFoto(datei) {
+  if (!datei) return;
+  mixStatus("Suche den QR-Code im Bild …");
+  await new Promise((r) => setTimeout(r, 30));            // Anzeige erst aktualisieren
+  let bild;
+  try { bild = await bildLaden(datei); } catch (e) { return mixStatus("Das Bild ließ sich nicht öffnen.", "fehler"); }
+  for (const max of [1600, 900]) {                        // zweiter Versuch kleiner: hilft bei unscharfen Fotos
+    const { grau, w, h } = grauVon(bild, max);
+    const raster = qrRaster(grau, w, h);
+    if (raster.length) return mixPruefen({ raster });
+  }
+  mixStatus("Kein QR-Code gefunden – näher ran, gerade halten, gutes Licht.", "fehler");
+}
+
+async function mixPruefen(daten) {
+  mixStatus("Frage den Fernseher …");
+  try {
+    const v = await senden("/fb/api/mix", { token: FB.token, aktion: "pruefen", ...daten }, 15000);
+    if (v.abgelaufen) return mixStatus("Dieser Mix ist schon abgelaufen.", "fehler");
+    MIX.daten = daten;
+    const ab = new Date(v.ab + "T12:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+    let t = `Freundes-Mix mit ${v.sendungen} Sendungen – gilt eine Woche ab ${ab}.`;
+    if (v.stand === "gleich") t += " Diesen Stand hast du schon.";
+    if (v.stand === "neuer") t += " Das ist ein neuerer Stand eures Mixes.";
+    if (v.stand === "aelter") t += " Du hast schon einen neueren Stand – Übernehmen ändert nichts.";
+    mixEl("beschreibung").textContent = t;
+    mixEl("mischen").style.display = v.platz > 0 ? "" : "none";
+    mixSchritt("vorschau");
+    mixStatus("");
+  } catch (e) { mixStatus(mixFehler(e), "fehler"); }
+}
+
+async function mixUebernehmen(mischen) {
+  if (!MIX.daten) return mixSchritt("lesen");
+  mixStatus(mischen ? "Übernehme und mische eigene Sendungen dazu …" : "Übernehme …");
+  try {
+    const r = await senden("/fb/api/mix", { token: FB.token, aktion: mischen ? "mischen" : "uebernehmen", ...MIX.daten }, 30000);
+    const mitLink = Boolean(r.link);
+    mixEl("fertigtext").textContent = mitLink
+      ? `Übernommen und eigene Sendungen dazugemischt (${r.sendungen} insgesamt). Schick deinem Freund diesen Link zurück, dann läuft bei euch beiden dasselbe:`
+      : `Übernommen: ${r.sendungen} Sendungen laufen diese Woche auch bei dir. Am Fernseher unter 👥 Freunde zu sehen.`;
+    mixEl("link").value = r.link || "";
+    mixEl("link").style.display = mitLink ? "" : "none";
+    mixEl("kopieren").style.display = mitLink ? "" : "none";
+    mixSchritt("fertig");
+    mixStatus("");
+  } catch (e) { mixStatus(mixFehler(e), "fehler"); }
+}
+
+function mixKopieren() {
+  const t = mixEl("link");
+  const gut = () => mixStatus("Link kopiert – jetzt im Messenger einfügen.", "gut");
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t.value).then(gut, () => mixKopieren.alt(t, gut));
+  mixKopieren.alt(t, gut);
+}
+mixKopieren.alt = (t, gut) => {
+  t.focus(); t.select();
+  try { if (document.execCommand("copy")) return gut(); } catch (e) { /* ältere Browser */ }
+  mixStatus("Bitte den Link lange drücken und kopieren.");
+};
+
+$("#mixfenster").addEventListener("click", (e) => {
+  if (e.target.id === "mixfenster") return mixZu();          // daneben getippt
+  const b = e.target.closest("[data-mix]");
+  if (!b) return;
+  const was = b.dataset.mix;
+  if (was === "zu") return mixZu();
+  if (was === "zurueck") { MIX.daten = null; mixStatus(""); return mixSchritt("lesen"); }
+  if (was === "uebernehmen") return mixUebernehmen(false);
+  if (was === "mischen") return mixUebernehmen(true);
+  if (was === "kopieren") return mixKopieren();
+  if (was === "pruefen") {
+    const text = mixEl("text").value.trim();
+    if (!text) return mixStatus("Erst den Link oder Code einfügen.", "fehler");
+    if (!/FM1\./.test(text)) return mixStatus("Das ist kein Freundes-Mix – nur Mix-Codes werden angenommen.", "fehler");
+    return mixPruefen({ code: text.slice(0, 2000) });
+  }
+});
+for (const i of document.querySelectorAll('#mixfenster input[type="file"]'))
+  i.addEventListener("change", () => { const d = i.files && i.files[0]; i.value = ""; mixFoto(d); });
 
 // ------------------------------------------------------------------ Start
 (function start() {

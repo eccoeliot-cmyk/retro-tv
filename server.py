@@ -261,6 +261,9 @@ class Handler(BaseHTTPRequestHandler):
                 from tv import umwidmung
                 sid = (urllib.parse.parse_qs(url.query).get("id") or [""])[0]
                 return self.send_json({"optionen": umwidmung.optionen(sid) if sid != "haupt" else []})
+            if url.path == "/api/freunde":
+                from tv import freunde
+                return self.send_json({"mixe": [freunde.ansicht(m) for m in freunde.alle()]})
             if url.path == "/api/selbstbild":
                 from tv import selbstbild
                 return self.send_json(selbstbild.bericht())
@@ -397,6 +400,38 @@ class Handler(BaseHTTPRequestHandler):
                 planner.umschalten(str(body.get("id", "")), float(pos) if isinstance(pos, (int, float)) else None,
                                    linear=body.get("linear", True) is not False)
                 return self.send_json(planner.program_view())
+            if url.path.startswith("/api/freunde/"):
+                from tv import freunde
+                aktion = url.path.rsplit("/", 1)[1]
+                try:
+                    if aktion == "erstellen":
+                        mix = freunde.erstellen()
+                    elif aktion == "pruefen":
+                        return self.send_json(freunde.vorschau(str(body.get("code", ""))))
+                    elif aktion == "uebernehmen":
+                        mix = freunde.uebernehmen(str(body.get("code", "")), bool(body.get("mischen")))
+                    elif aktion == "teilen":
+                        mix = freunde.holen(str(body.get("schluessel", "")))
+                        if not mix:
+                            return self.send_json({"error": "Diesen Mix gibt es nicht mehr."}, 404)
+                        return self.send_json({**freunde.ansicht(mix), **freunde.teilen(mix)})
+                    elif aktion == "fixieren":
+                        freunde.fixieren(str(body.get("schluessel", "")), bool(body.get("an")))
+                        mix = freunde.holen(str(body.get("schluessel", "")))
+                    elif aktion == "beenden":
+                        freunde.beenden(str(body.get("schluessel", "")))
+                        planner.replan()
+                        return self.send_json({"mixe": [freunde.ansicht(m) for m in freunde.alle()]})
+                    else:
+                        return self.send_json({"error": "unbekannt"}, 404)
+                except ValueError as e:
+                    return self.send_json({"error": str(e)}, 400)
+                except youtube.YouTubeError as e:
+                    return self.send_json({"error": f"YouTube: {e}"}, 502)
+                planner.replan()                     # Mix-Plätze der nächsten Stunden sofort berücksichtigen
+                if not mix:
+                    return self.send_json({"error": "Diesen Mix gibt es nicht mehr."}, 404)
+                return self.send_json({**freunde.ansicht(mix), **freunde.teilen(mix)})
             if url.path == "/api/pause/fortsetzen":      # LINEAR an: das Programm lief während der Pause weiter
                 pos, dauer = body.get("position"), body.get("pause_s")
                 if not isinstance(pos, (int, float)) or not isinstance(dauer, (int, float)) or dauer < 0:

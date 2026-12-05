@@ -82,6 +82,20 @@
   #fenster .genre-legende { flex-basis: 100%; justify-content: flex-start; gap: 4px 12px; }
   #fenster .genre-legende .bestand { justify-content: flex-start; margin-top: 2px; padding-top: 4px; border-top-width: 1px; }
   #fenster .genre-legende i { width: 10px; height: 10px; }
+  .freunde p { margin: 0 0 10px; max-width: 70ch; line-height: 1.4; }
+  .freunde .zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .freunde input { flex: 1; min-width: 260px; padding: 4px 6px; font-size: 15px; }
+  .freunde .fr-mix { border-top: 1px solid #3a3320; padding: 10px 0 6px; }
+  .freunde .fr-mix h3 { margin: 0 0 6px; font-size: 16px; color: #ffd36b; }
+  .freunde ul { margin: 6px 0 0; padding-left: 18px; columns: 2 340px; }
+  .freunde li { margin: 2px 0; break-inside: avoid; }
+  .freunde li.vorbei { opacity: .45; }
+  .freunde li small { opacity: .7; }
+  .freunde button.on { border-color: #3dff4a; box-shadow: 0 0 6px #3dff4a66; }
+  .freunde .fr-teilen { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin: 8px 0; }
+  .freunde .fr-teilen .qr { width: 260px; height: 260px; background: #fff; flex: none; }
+  .freunde .fr-teilen .qr svg { width: 100%; height: 100%; display: block; }
+  .freunde .fehler { color: #ff8a7a; }
   .vhs-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
   .vhs-raster .vhs { position: relative; aspect-ratio: 2 / 3; border-radius: 4px; box-shadow: 0 3px 10px #000a; }
   .vhs-raster .vhs:hover, .vhs-raster .vhs:focus-visible { transform: translateY(-3px); outline: 2px solid #ffd36b; }
@@ -677,6 +691,7 @@
       <button class="small" data-taste="linear" data-led="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter; aus = zurück an der Stelle, an der man war">LINEAR</button>
       <button class="small" data-taste="programm" data-led="programm" title="Programm komplett neu zusammenstellen (die laufende Sendung läuft zu Ende)">PROGRAMM</button>
       <button class="small" data-taste="fb" title="Handy als Fernbedienung koppeln (QR-Code)">📱 Fernbedienung</button>
+      <button class="small" data-taste="freunde" title="Freundschafts-Mix: ein paar Sendungen, die bei Freunden zur selben Zeit laufen (m)">👥 Freunde</button>
     </div>
     <div id="why">
       <span>Was passt nicht?</span>
@@ -1017,6 +1032,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "t") return fernseher(!document.body.classList.contains("tv-modus"));
   if (e.key === "r") return roehre(!document.body.classList.contains("roehre"));
   if (e.key === "a") return antenne(!ANT.an);
+  if (e.key === "m") return freundeAuf();
   if (KS.seite > 0) {                                   // im Kassettenstapel: Pfeiltasten blättern, Esc zurück
     if (e.key === "Escape" || e.key === "l") return kassetten(false);
     if (e.key === "ArrowRight") return stapelSeite(KS.seite + 1);
@@ -1050,6 +1066,11 @@ function fbAusfuehren(t, befehl = {}) {
     return s ? umschalten(s.id) : osd(`P${t} –`);
   }
   if (t === "timer") return timerWeiter();
+  if (t === "_mix") {                                   // das Handy hat einen Freundes-Mix übernommen
+    toast(befehl.gemischt ? "Freundes-Mix übernommen und eigene Sendungen dazugemischt – jetzt zurückschicken"
+                          : "Freundes-Mix übernommen");
+    return freundeAuf(befehl.gemischt ? befehl.schluessel : null);
+  }
   if (t === "power") {
     if (!powered) return $("btn-power").click();
     ausschalten("fernbedienung"); return osd("AUS");
@@ -1121,7 +1142,7 @@ $("btn-fb-entkoppeln").onclick = async () => {
 const BB_DAUER_MS = 8000;
 const KIND_MARKE = { eilmeldung: ["EILMELDUNG", true], fortsetzung: ["FORTSETZUNG"], nachholung: ["VERPASST"],
   entdeckung: ["ENTDECKUNG"], themenabend: ["THEMENABEND"], favorit: ["FAVORIT"], nachrichten: ["NACHRICHTEN"],
-  film: ["VIDEOTHEK"], spielfilm: ["SPIELFILM"], serie: ["SERIE"], trailer: ["TRAILER"], vorspann: ["VORSPANN"], gespeichert: ["GESPEICHERT"] };
+  film: ["VIDEOTHEK"], spielfilm: ["SPIELFILM"], serie: ["SERIE"], trailer: ["TRAILER"], vorspann: ["VORSPANN"], gespeichert: ["GESPEICHERT"], freunde: ["FREUNDES-MIX"] };
 let bbTimer = null, bbUhr = null, bbStart = null, bbEnde = null;
 function bauchbinde(modus = "start") {
   const c = program.current;
@@ -1564,6 +1585,7 @@ $("ctrl2").addEventListener("click", (e) => {
   if (!k) return;
   if (k === "timer") { timerWeiter(); return; }
   if (k === "fb") { fbKoppeln(); return; }
+  if (k === "freunde") { freundeAuf(); return; }
   pultAktion(k);
 });
 function pultLeds() {
@@ -1838,6 +1860,120 @@ function fensterZu() {
   $("fenster-inhalt").innerHTML = "";
 }
 $("fenster-zu").onclick = fensterZu;
+
+// ------------------------------------------------------------------ Freundschafts-Mix
+// Ein paar Sendungen zu festen Zeiten der Woche, die bei allen Beteiligten gleich laufen – einmal per QR-Code
+// oder Link ausgetauscht, danach ohne Verbindung. Niemand sieht, wer gerade schaut.
+const FR = { mixe: [], offen: null, beenden: null, vorschau: null };
+const WTAG = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const frDatum = (iso) => { const d = new Date(iso); return `${WTAG[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
+const frZeit = (iso) => { const d = new Date(iso); return `${WTAG[d.getDay()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+async function freundeAuf(teilenSchluessel = null) {
+  fensterAuf("freunde", "FREUNDE · FREUNDSCHAFTS-MIX");
+  try { FR.mixe = (await api("/api/freunde")).mixe || []; } catch (e) { FR.mixe = []; }
+  FR.offen = null;
+  freundeZeigen();
+  if (teilenSchluessel) freundeTeilen(teilenSchluessel);
+}
+function freundeZeigen() {
+  if (FE.art !== "freunde") return;
+  const v = FR.vorschau;
+  const vorschau = !v ? "" : v.fehler ? `<p class="fehler">${esc(v.fehler)}</p>` :
+    `<p>Mix ${esc(v.schluessel)}: ${v.sendungen} Sendungen ab ${frDatum(v.ab)}` +
+    (v.stand === "gleich" ? " – den hast du schon." : v.stand === "neuer" ? " – neuer als deiner (ein Freund hat dazugemischt)." :
+      v.stand === "aelter" ? " – du hast schon einen neueren Stand." : ".") +
+    (v.abgelaufen ? " <b>Schon abgelaufen.</b>" : "") + `</p>` +
+    (v.abgelaufen ? "" : `<div class="zeile"><button class="small" data-fr="nehmen">Übernehmen</button>` +
+      (v.platz > 0 ? `<button class="small" data-fr="mischen">Übernehmen + eigene dazumischen</button>` : "") +
+      `<button class="small" data-fr="verwerfen">Nein danke</button></div>`);
+  const mixe = FR.mixe.map((m) => `<section class="fr-mix">
+      <h3>Mix ${esc(m.schluessel)} · ${frDatum(m.ab)} – ${frDatum(m.bis + "T12:00")}${m.runde > 1 ? ` · ${m.runde}. Runde` : ""}</h3>
+      <div class="zeile">
+        <button class="small${m.fixiert ? " on" : ""}" data-fr="fix" data-s="${esc(m.schluessel)}" aria-pressed="${m.fixiert}"
+          title="An: auch schon Gesehenes läuft – der gemeinsame Moment geht vor. Aus: statt Gesehenem mal etwas ganz anderes.">📌 Fixieren</button>
+        <button class="small" data-fr="teilen" data-s="${esc(m.schluessel)}">QR-Code &amp; Link</button>
+        <button class="small" data-fr="beenden" data-s="${esc(m.schluessel)}">${FR.beenden === m.schluessel ? "Wirklich beenden?" : "Beenden"}</button>
+        <small>${m.fixiert ? "Fixiert: Gesehenes bleibt im Programm." : "Schon Gesehenes wird durch etwas ganz anderes ersetzt."}</small>
+      </div>
+      <div class="fr-teilen" id="fr-teilen-${esc(m.schluessel)}"></div>
+      <ul>${m.sendungen.map((s) => `<li class="${s.vorbei ? "vorbei" : ""}">${frZeit(s.beginn)} · P${esc(s.taste ?? "")} ${esc(s.sender)} · ${esc(s.titel)}` +
+        `${s.von_mir ? " <small>(von dir)</small>" : ""}${s.gesehen ? " <small>· gesehen</small>" : ""}</li>`).join("")}</ul>
+    </section>`).join("");
+  $("fenster-inhalt").innerHTML = `<div class="freunde">
+    <p>Ein Freundschafts-Mix: ein paar Sendungen zu festen Zeiten dieser Woche, die bei euch allen zur selben Zeit auf
+      demselben Sender laufen. Danach gibt es keine Verbindung – niemand sieht, wer gerade schaut.</p>
+    <div class="zeile"><button class="small" data-fr="neu">Neuen Mix erstellen</button>
+      <input id="fr-code" placeholder="Link oder Code eines Freundes einfügen" autocomplete="off" spellcheck="false">
+      <button class="small" data-fr="pruefen">Prüfen</button></div>
+    ${vorschau}${mixe || "<p><small>Noch kein Mix. Erstelle einen und schick ihn einem Freund – oder füge seinen ein.</small></p>"}
+  </div>`;
+}
+async function freundeTeilen(schluessel) {
+  try {
+    const r = await api("/api/freunde/teilen", { schluessel });
+    const ziel = $("fr-teilen-" + schluessel);
+    if (!ziel) return;
+    ziel.innerHTML = `<div class="qr">${r.qr}</div><div><p>Schick deinem Freund den Link (oder ein Foto vom QR-Code).
+      Er fügt ihn in seine Fernbedienung ein (Taste FREUNDES-MIX) oder öffnet ihn am PC mit „Mein Fernsehen“.</p>
+      <div class="zeile"><input readonly value="${esc(r.link)}" onclick="this.select()"><button class="small" data-fr="kopieren">Link kopieren</button></div></div>`;
+  } catch (e) { toast(e.message); }
+}
+async function freundeAktion(e) {
+  const b = e.target.closest("[data-fr]");
+  if (!b) return;
+  const a = b.dataset.fr, s = b.dataset.s;
+  try {
+    if (a === "neu") {
+      toast("Mix wird zusammengestellt …");
+      const m = await api("/api/freunde/erstellen", {});
+      FR.mixe = (await api("/api/freunde")).mixe || [];
+      freundeZeigen(); freundeTeilen(m.schluessel);
+    } else if (a === "pruefen") {
+      FR.code = $("fr-code").value.trim();
+      try { FR.vorschau = await api("/api/freunde/pruefen", { code: FR.code }); }
+      catch (x) { FR.vorschau = { fehler: x.message }; }
+      freundeZeigen();
+    } else if (a === "nehmen" || a === "mischen") {
+      const m = await api("/api/freunde/uebernehmen", { code: FR.code, mischen: a === "mischen" });
+      FR.vorschau = null;
+      FR.mixe = (await api("/api/freunde")).mixe || [];
+      freundeZeigen();
+      toast(a === "mischen" ? "Dazugemischt – schick den neuen Code zurück, dann läuft bei euch dasselbe" : "Mix übernommen");
+      if (a === "mischen") freundeTeilen(m.schluessel);
+      program = await api("/api/program"); renderProgram();
+    } else if (a === "verwerfen") { FR.vorschau = null; freundeZeigen(); }
+    else if (a === "fix") {
+      await api("/api/freunde/fixieren", { schluessel: s, an: b.getAttribute("aria-pressed") !== "true" });
+      FR.mixe = (await api("/api/freunde")).mixe || []; freundeZeigen();
+    } else if (a === "teilen") freundeTeilen(s);
+    else if (a === "beenden") {
+      if (FR.beenden !== s) { FR.beenden = s; return freundeZeigen(); }
+      FR.beenden = null;
+      FR.mixe = (await api("/api/freunde/beenden", { schluessel: s })).mixe || [];
+      freundeZeigen(); toast("Mix beendet");
+    } else if (a === "kopieren") {
+      const feld = b.previousElementSibling;
+      try { await navigator.clipboard.writeText(feld.value); toast("Link kopiert"); }
+      catch (x) { feld.select(); document.execCommand("copy"); toast("Link kopiert"); }
+    }
+  } catch (x) { toast(x.message); }
+}
+$("fenster-inhalt").addEventListener("click", (e) => { if (FE.art === "freunde") freundeAktion(e); });
+$("fenster-inhalt").addEventListener("keydown", (e) => {
+  if (FE.art === "freunde" && e.key === "Enter" && e.target.id === "fr-code") document.querySelector('[data-fr="pruefen"]')?.click();
+});
+// Per Link geöffnet (…/?mix=…): Mix des Freundes zeigen und fragen, ob er übernommen werden soll
+(function mixAusLink() {
+  const code = new URLSearchParams(location.search).get("mix");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname);
+  setTimeout(async () => {
+    await freundeAuf();
+    FR.code = code;
+    try { FR.vorschau = await api("/api/freunde/pruefen", { code }); } catch (x) { FR.vorschau = { fehler: x.message }; }
+    freundeZeigen();
+  }, 300);
+})();
 $("fenster").addEventListener("click", (e) => { if (e.target.id === "fenster") fensterZu(); });
 document.addEventListener("keydown", (e) => {
   if (!FE.art || e.key !== "Escape" || (e.target.id === "vt-suche" && e.target.value)) return;

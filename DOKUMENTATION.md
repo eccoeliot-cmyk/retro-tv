@@ -219,6 +219,43 @@ Verziehen – das Bild fällt dabei nie aus. Alle drei Einstellungen merkt sich 
 - **Deutsche Plakate (TMDB):** Mit einem kostenlosen TMDB-Schlüssel (themoviedb.org → Einstellungen → API; unter Einstellungen eintragen, API-Schlüssel oder Lesezugriffs-Token) holt die Videothek das deutsche Kinoplakat, sonst eines ohne Schrift; ohne Treffer bleibt das Wikipedia-Plakat. Schon erkannte Filme werden im Hintergrund nachgerüstet (4 pro Minute). *Diese Anwendung nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.*
 - Vorspänne und Trailer laufen nie im normalen Programm. Probe: `python proben/t_videothek.py`.
 
+### Freundschafts-Mix (`tv/freunde.py`)
+
+Gemeinsam fernsehen wie früher, ohne Live-Verbindung und ohne Anzeige, wer gerade schaut: Ein Mix legt für eine Woche
+einige Sendungen zu festen Zeiten fest. Bei allen, die ihn übernommen haben, laufen sie zur selben Zeit.
+
+- **Erstellen:** Taste 👥 Freunde am Fernseher (oder `m`) → „Mix erstellen“.
+  - Bis zu 7 ungesehene Sendungen nach deinem Geschmack, aus verschiedenen Kanälen.
+  - Höchstens eine pro Tag, werktags 18–22 Uhr, am Wochenende 14–22 Uhr.
+  - Jede läuft auf einem passenden Sender, der kein reiner Film- oder Seriensender ist.
+  - Feste Film- und Serienplätze bleiben frei. Am selben Tag liegen mindestens 90 Minuten dazwischen.
+  - Gültig 7 Tage ab heute.
+- **Teilen:** QR-Code oder Link verschicken.
+  - Inhalt: `FM1.<Schlüssel>.<ab>.<Runde>.<Einträge>`; jeder Eintrag hat 15 Zeichen: Wochentag 1–7, Viertelstunde 00–95, Sendertaste und YouTube-ID.
+  - Höchstens 40 Einträge, also etwa 650 Zeichen (QR-Version bis 20, `tv/qr.py`).
+  - Der Link `http://127.0.0.1:<Port>/?mix=…` öffnet beim Freund dessen eigenen Fernseher am PC.
+- **Empfangen:**
+  - Den Link am PC öffnen, oder in der Freunde-Ansicht einfügen und „Prüfen“.
+  - Oder auf der Handy-Fernbedienung 👥 FREUNDES-MIX → „QR-Code fotografieren“, „Bild / Screenshot wählen“ oder den Link einfügen.
+  - Danach „Übernehmen“ oder „Übernehmen + eigene dazumischen“. Dazumischen fügt bis zu 7 eigene Sendungen hinzu, erhöht die Runde und liefert einen neuen Link zum Zurückschicken.
+  - Ein älterer Stand ändert nichts.
+  - Unbekannte Videos des Freundes werden einmal bei YouTube nachgeschlagen (1 Einheit je 50; YouTube-Schlüssel nötig). Sie bekommen den Status `freunde` und laufen nur auf ihrem Mix-Platz.
+- **Nur Mixe, sonst nichts:** Angenommen wird ausschließlich ein gültiger Mix-Code oder der eigene Link (`127.0.0.1`/`localhost`, nur `?mix=`).
+  - Abgelehnt werden fremde Links (auch mit Mix-Code darin), Links mit Zusätzen, `javascript:`, YouTube-Links, andere QR-Codes und Text.
+  - Es wird nie etwas geöffnet.
+- **QR vom Foto:** Die Kamera im Browser braucht HTTPS, deshalb wird ein Foto ausgewertet.
+  - Das Handy (`static/fernbedienung/qrlesen.js`) verkleinert das Bild auf höchstens 1600 px.
+  - Es findet die drei Suchmuster und probiert alle Größen. Die perspektivische Abbildung kommt über das Ausrichtungsmuster unten rechts.
+  - Pro Modul entscheidet eine 3×3-Pixel-Mehrheit.
+  - Es schickt bis zu 16 Kandidaten-Raster als Hex (`<Größe>:<Bits>`) an den PC.
+  - `qr.raster_lesen` liest sie, auch gespiegelt, mit Reed-Solomon-Fehlerkorrektur. Danach prüft `freunde.lesen` streng.
+  - Testbilder (gedreht, schräg, unscharf, verrauscht): 62 von 64 gelesen.
+- **Im Programm:** Mix-Plätze sind Sendeplätze der Art `freunde`; die Planung hält die Zeit wie bei Spielfilmen ein.
+  - Schon gesehen und **nicht fixiert** → Ersatz: ganz anderes Thema als das Original, keins deiner 3 Lieblingsthemen, kein Favorit, ein Kanal ohne Pluspunkte (unbekannte zuerst), 50–150 % der Länge. Auf Themensendern (z. B. True Crime) darf der Ersatz vom Senderthema abweichen.
+  - **📌 Fixieren** → das Gesehene bleibt, der gemeinsame Moment geht vor.
+  - „Beenden“ entfernt den Mix und seine künftigen Plätze.
+- Probe: `python proben/t_freunde.py`.
+
 ## Daten
 
 - Datenbank: `%LOCALAPPDATA%\PersonalTV\tv.db`, bewusst außerhalb von OneDrive

@@ -127,7 +127,7 @@
   #modern .mehr { left: 296px; top: 676px; width: 40px; height: 44px; border-radius: 12px; background: transparent !important;
     box-shadow: none !important; color: #8d969f; }
   /* Zusatzfach: Sender-Ziffern und Bild-/Programmtasten */
-  #fach { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 520px; border-radius: 30px 30px 46px 46px;
+  #fach { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 580px; border-radius: 30px 30px 46px 46px;
     background: linear-gradient(#262b30, #1b1f23); box-shadow: 0 -12px 30px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
     transform: translateY(110%); transition: transform .25s ease; }
   body.mehr #fach { transform: none; }
@@ -136,6 +136,29 @@
   #fach .ziffer small { font-size: 11px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #fach .fx { width: 66px; height: 50px; border-radius: 16px; font-size: 15px; gap: 2px; }
   #fach .fx small { font-size: 10px; }
+  /* Freundes-Mix: QR-Code vom Freund fotografieren oder Link einfügen */
+  #mixfenster { display: none; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .72);
+    align-items: flex-end; justify-content: center; font: 15px/1.35 system-ui, "Segoe UI", Roboto, sans-serif; color: #e8ecef; }
+  #mixfenster.offen { display: flex; }
+  #mixfenster .karte { box-sizing: border-box; width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto;
+    background: linear-gradient(#2a2f34, #1d2125); border-radius: 22px 22px 0 0; padding: 16px 16px 22px;
+    box-shadow: 0 -12px 30px rgba(0, 0, 0, .6); }
+  #mixfenster h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: .04em; }
+  #mixfenster p { margin: 6px 0; color: #b9c1c8; font-size: 14px; }
+  #mixfenster .knopf { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 0; padding: 13px 10px;
+    border: 0; border-radius: 14px; background: #3a4148; color: #f0f3f5; font: 600 15px system-ui, sans-serif;
+    text-align: center; cursor: pointer; }
+  #mixfenster .knopf.haupt { background: #1f8a8a; }
+  #mixfenster .knopf.leise { background: transparent; color: #9aa4ad; }
+  #mixfenster input[type=file] { display: none; }
+  #mixfenster textarea { box-sizing: border-box; width: 100%; height: 64px; margin-top: 10px; padding: 8px;
+    border-radius: 12px; border: 1px solid #4a535b; background: #14171a; color: #e8ecef; font: 13px monospace;
+    resize: none; -webkit-user-select: text; user-select: text; }
+  #mixfenster .status { min-height: 20px; margin-top: 10px; font-weight: 600; }
+  #mixfenster .status.fehler { color: #ff8f7a; }
+  #mixfenster .status.gut { color: #7fe0a0; }
+  #mixfenster .schritt { display: none; }
+  #mixfenster .schritt.an { display: block; }
 </style>
 </head>
 <body class="alt">
@@ -184,7 +207,8 @@
   <button class="alu" data-k="roehre" data-led="roehre" data-farbe="gelb">RÖHRE</button>
   <button class="alu" data-k="linear" data-led="linear" data-farbe="gruen">LINEAR</button>
   <button class="alu" data-k="video" data-led="video" data-farbe="gelb">VHS-VORSPANN</button>
-  <button data-k="programm" data-led="programm" data-farbe="gelb" class="alu breit">PROGRAMM NEU</button>
+  <button data-k="programm" data-led="programm" data-farbe="gelb" class="alu">PROGRAMM NEU</button>
+  <button data-k="mix" class="alu">👥 FREUNDES-MIX</button>
   <button data-k="ki" data-led="ki" data-farbe="gruen" class="alu">KI</button>
   <button data-k="timer" data-led="timer" data-farbe="gelb" class="alu">AUTO-AUS</button>
 </div>
@@ -243,8 +267,33 @@
     <button class="fx" data-k="info"  style="left:244px;top:414px">ⓘ<small>Info</small></button>
     <button class="fx" data-k="ansicht" style="left:22px;top:476px;width:140px;height:36px;font-size:11px">Oldschool-Ansicht</button>
     <button class="fx" data-k="timer" data-led="timer" data-farbe="gelb" style="left:170px;top:476px;width:140px;height:36px;font-size:11px">⏲ Auto-Aus</button>
+    <button class="fx" data-k="mix" style="left:22px;top:524px;width:288px;height:40px;font-size:13px">👥 Freundes-Mix</button>
   </div>
 </div>
+<div id="mixfenster" role="dialog" aria-label="Freundes-Mix"><div class="karte">
+  <h2>👥 FREUNDES-MIX</h2>
+  <div class="schritt an" data-schritt="lesen">
+    <p>Hat dir ein Freund seinen Mix geschickt? Den QR-Code fotografieren – oder den Link hier einfügen.</p>
+    <label class="knopf haupt">📷 QR-Code fotografieren<input type="file" accept="image/*" capture="environment" data-mix="foto"></label>
+    <label class="knopf">🖼 Bild / Screenshot wählen<input type="file" accept="image/*" data-mix="foto"></label>
+    <textarea data-mix="text" placeholder="…oder Link bzw. Code einfügen" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <button class="knopf" data-mix="pruefen">Prüfen</button>
+  </div>
+  <div class="schritt" data-schritt="vorschau">
+    <p data-mix="beschreibung"></p>
+    <button class="knopf haupt" data-mix="uebernehmen">Übernehmen</button>
+    <button class="knopf" data-mix="mischen">Übernehmen + eigene dazumischen</button>
+    <button class="knopf leise" data-mix="zurueck">Anderen Code lesen</button>
+  </div>
+  <div class="schritt" data-schritt="fertig">
+    <p data-mix="fertigtext"></p>
+    <textarea data-mix="link" readonly></textarea>
+    <button class="knopf haupt" data-mix="kopieren">Link kopieren</button>
+  </div>
+  <div class="status" data-mix="status"></div>
+  <button class="knopf leise" data-mix="zu">Schließen</button>
+</div></div>
+<script src="qrlesen.js"></script>
 <script src="fernbedienung.js"></script>
 </body>
 </html>

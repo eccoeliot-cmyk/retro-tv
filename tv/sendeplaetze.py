@@ -198,9 +198,11 @@ def film_titel(f: dict) -> str:
 
 def vormerken(prof: dict, jetzt: datetime | None = None) -> list[dict]:
     """Plätze der nächsten 24 Stunden anlegen (Film bzw. nächste Folge auswählen) und die offenen zurückgeben."""
-    from . import serien
+    from . import freunde, serien
     jetzt = (jetzt or db.now()).astimezone(timezone.utc)      # gespeichert wird in UTC – Textvergleich
-    if not zeiten(prof):
+    mix = {} if prof.get("nur") else {t["beginn"].astimezone(timezone.utc).isoformat(timespec="seconds"): t
+                                      for t in freunde.termine(prof["id"], jetzt - VERSPAETUNG_MAX, jetzt + timedelta(hours=24))}
+    if not zeiten(prof) and not mix:
         return []
     da = {(r["beginn"], r["art"]): r for r in db.rows("SELECT * FROM sendeplaetze WHERE sender=? AND beginn >= ?",
                                                      (prof["id"], (jetzt - timedelta(hours=1)).isoformat(timespec="seconds")))}
@@ -208,6 +210,7 @@ def vormerken(prof: dict, jetzt: datetime | None = None) -> list[dict]:
         "SELECT video_id FROM sendeplaetze WHERE status='vorgemerkt' AND art='spielfilm' AND beginn >= ? AND video_id IS NOT NULL",
         ((jetzt - timedelta(hours=4)).isoformat(timespec="seconds"),))}
     plaetze = termine(prof, jetzt - VERSPAETUNG_MAX, jetzt + timedelta(hours=24))
+    plaetze = sorted(plaetze + [("freunde", t["beginn"]) for t in mix.values()], key=lambda x: x[1])   # Freundschafts-Mix
     gueltig = {(b.astimezone(timezone.utc).isoformat(timespec="seconds"), a) for a, b in plaetze}
     veraltet = [k for k, r in da.items() if r["status"] == "vorgemerkt" and k not in gueltig
                 and db.parse_ts(k[0]) > jetzt]       # Uhrzeiten in sender.json geändert: alte Plätze fallen weg
@@ -224,7 +227,12 @@ def vormerken(prof: dict, jetzt: datetime | None = None) -> list[dict]:
             continue
         vid = titel = None
         info: dict = {}
-        if art == "spielfilm":
+        if art == "freunde":
+            f = freunde.belegen(mix[key[0]], prof, besetzt)
+            if f:
+                vid, titel, info = f["video_id"], f["titel"], f["info"]
+                besetzt.add(vid)
+        elif art == "spielfilm":
             f = film_waehlen(prof, beginn, besetzt)
             if f:
                 vid, titel = f["video_id"], film_titel(f)
@@ -257,7 +265,7 @@ def offen(prof: dict, jetzt: datetime | None = None) -> list[dict]:
     # schon eingeplant = nach dem Vormerken dieses Platzes ins Programm gekommen; dass derselbe Film vorgestern
     # schon einmal gesendet (aber nicht gesehen) wurde, zählt nicht – sonst fiele der Platz stillschweigend aus
     drin: dict[tuple, str] = {}
-    for r in db.rows("SELECT video_id, kind, MAX(created_at) AS t FROM program_schedule WHERE kind IN ('spielfilm','serie') "
+    for r in db.rows("SELECT video_id, kind, MAX(created_at) AS t FROM program_schedule WHERE kind IN ('spielfilm','serie','freunde') "
                      "AND status != 'verworfen' AND created_at >= ? GROUP BY video_id, kind",
                      ((jetzt - timedelta(days=2)).isoformat(timespec="seconds"),)):
         drin[(r["video_id"], r["kind"])] = r["t"]
@@ -283,6 +291,8 @@ def auslassen(platz: dict, conn=None) -> None:
 
 def grund(platz: dict) -> str:
     i = platz["info"]
+    if platz["art"] == "freunde":
+        return "Freundes-Mix" + (" · statt Gesehenem mal etwas Neues" if i.get("ersatz") else "")
     if platz["art"] == "spielfilm":
         return ("Wiederholung · " if i.get("wiederholung") else "") + "Spielfilm · " + " · ".join(x for x in (i.get("genre"), f"FSK {i['fsk']}" if i.get("fsk") is not None else None) if x)
     return f"Serie · Staffel {i.get('staffel')}, Folge {i.get('folge')}"
@@ -294,7 +304,7 @@ def anzeige(prof: dict, ab: datetime, bis: datetime) -> list[dict]:
     for r in offen(prof):
         if ab <= r["beginn_dt"] <= bis:
             out.append({"start": r["beginn_dt"].isoformat(timespec="seconds"), "block": r["art"],
-                        "name": ("Spielfilm: " if r["art"] == "spielfilm" else "Serie: ") + (r["titel"] or ""),
+                        "name": {"spielfilm": "Spielfilm: ", "freunde": "Freundes-Mix: "}.get(r["art"], "Serie: ") + (r["titel"] or ""),
                         "description": grund(r)})
     return out
 

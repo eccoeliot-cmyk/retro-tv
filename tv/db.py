@@ -366,12 +366,13 @@ def init() -> None:
             sendeverwaltung = None
         if sendeverwaltung is not None:
             sendeverwaltung.init(conn, now_iso())
-        from . import eilmeldung, gespeichert, sendeplaetze, serien, umwidmung, videothek
+        from . import eilmeldung, freunde, gespeichert, sendeplaetze, serien, umwidmung, videothek
         eilmeldung.init(conn)
         umwidmung.init(conn)
         videothek.init(conn)
         gespeichert.init(conn)
         serien.init(conn)
+        freunde.init(conn)
         sendeplaetze.init(conn)
         seed = json.loads(SEED_INTERESTS.read_text(encoding="utf-8-sig")) if SEED_INTERESTS.exists() else []
         if conn.execute("SELECT COUNT(*) FROM interests").fetchone()[0] == 0:
