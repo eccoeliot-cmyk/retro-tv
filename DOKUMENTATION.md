@@ -136,6 +136,11 @@ Am vollständigsten über **Google Takeout** (takeout.google.com → nur „YouT
 
 **Serien im Regal:** Jede Staffel (ab zwei Folgen) steht als eine VHS-Kassette im Regal (Genre „Serie“, eigenes Farbkästchen; mit TMDB-Schlüssel mit deutschem Staffelplakat). Ein Klick spielt alle Folgen der Staffel nacheinander ab (Playlist), danach plant der Sender weiter. Probe: `proben/t_serien.py`.
 
+**Im Regal angefangen → läuft im Programm weiter.** Wer eine Serie aus dem Regal startet, bringt sie ins Programm (Hinweis „… läuft ab jetzt auch auf Serien weiter.“): Sie übernimmt einen freien der vier Plätze des Seriensenders, sonst den, der am längsten belegt ist (die verdrängte Serie gilt nicht als beendet und kommt später an ihrer Stelle wieder). Sie läuft dort weiter, auch wenn sie eigentlich für einen anderen Sender gesucht wurde (Tabelle `serien_wunsch`). Läuft sie schon irgendwo, ändert sich nichts.
+- **Zu ähnlicher Zeit:** Ab dem nächsten Tag kommt auf dem Seriensender täglich die nächste ungesehene Folge ungefähr zur Uhrzeit, zu der man sie angefangen hat (auf die Viertelstunde gerundet, z. B. 20:05 → 20:00; ab 15 Minuten vorher).
+- **12 Stunden später woanders:** Dieselbe Folge läuft 12 Stunden danach als Wiederholung auf einem anderen Sender, zu dem die Serie passt (Genre, z. B. Krimiserie → True Crime; sonst das Hauptprogramm) – aber nur, wenn man sie noch nicht gesehen hat.
+- **Was weichen muss:** Bis zu 45 Minuten vor der Zeit ersetzt die Folge eine Sendung, die bei dir nicht hoch im Kurs steht (Wert unter dem Mittel der Auswahl); spätestens zur Zeit selbst kommt sie. Fortsetzungen, Nachrichten, Filme und Serienplätze bleiben unangetastet. Ist der Seriensender umgewidmet, gibt es keine Übernahme. Probe: `proben/t_wunschserie.py`.
+
 ### Sendeverwaltung (Plan: `PLAN_SENDEVERWALTUNG.md`)
 
 - **Persönliche Programmzeit:** Pausierst du, steht dein Programm still und du schaust zeitversetzt. Die Kopfzeile zeigt dann „zeitversetzt um …“, sonst „● live“.

@@ -1952,6 +1952,7 @@ async function regalKlick(e) {
   try {
     program = await api("/api/videothek/abspielen", { id, vorspann: VT.vorspann });
     renderProgram();
+    if (program.hinweis) toast(program.hinweis);
     if (playerReady) playCurrent();
   } catch (err) { toast(err.message); }
 }

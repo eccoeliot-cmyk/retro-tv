@@ -522,6 +522,11 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
     with db.tx() as conn:
         while end < horizon and n_planned + added < MAX_PLANNED:
             if prof.get("nur") in ("filme", "serien"):        # reiner Film- oder Seriensender
+                w = _wunsch(prof, end, conn)
+                if w and end >= w["beginn"] - serien.WUNSCH_SERIENSENDER_VOR:
+                    end = _wunsch_einplanen(w, prof, end, ctx, conn)
+                    added += 1
+                    continue
                 e = sendeplaetze.dauerprogramm(prof, end, conn)
                 v = db.one("SELECT * FROM videos WHERE video_id=?", (e["video_id"],)) if e else None
                 if not v:
@@ -568,6 +573,12 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
                     pool = passend                    # bis zum festen Platz nur, was noch davor passt
             choice = _choose(pool, ctx, profile, interests, now, share, at=end,
                              resume_first=resume_first and added == 0 and n_planned == 0)
+            w = _wunsch(prof, end, conn)
+            if w and (end >= w["beginn"] - sendeplaetze.VORLAUF or not choice or _schwach(choice, pool)):
+                end = _wunsch_einplanen(w, prof, end, ctx, conn)   # ersetzt, was gerade wenig zählt
+                cands = [c for c in cands if c["video_id"] != w["folge"]["video_id"]]
+                added += 1
+                continue
             if not choice:
                 break
             v, kind = choice
@@ -582,6 +593,42 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
             end += timedelta(seconds=max(0, (v["duration_s"] or 0) - (start_s or 0)))
             added += 1
     return added
+
+
+def _wunsch(prof: dict, at: datetime, conn) -> dict | None:
+    try:
+        return serien.wunsch_termin(prof, at, conn)
+    except Exception as e:                                # darf die übrige Planung nie aufhalten
+        print(f"Wunschserie: {type(e).__name__}: {e}")
+        return None
+
+
+WUNSCH_UNANTASTBAR = ("fortsetzung", "nachrichten", "eilmeldung", "spielfilm", "serie")
+
+
+def _schwach(choice: tuple[dict, str], pool: list[dict]) -> bool:
+    """Steht die gewählte Sendung bei dir nicht hoch im Kurs? (Wert unter dem Mittel der Auswahl)"""
+    v, kind = choice
+    if kind in WUNSCH_UNANTASTBAR:
+        return False
+    werte = sorted(c["_value"] for c in pool if "_value" in c)
+    return bool(werte) and v.get("_value", 0.0) < werte[len(werte) // 2]
+
+
+def _wunsch_einplanen(w: dict, prof: dict, end: datetime, ctx: list, conn) -> datetime:
+    """Folge einer im Regal angefangenen Serie einplanen (feste Zeit oder Wiederholung); gibt das neue Ende zurück."""
+    f = w["folge"]
+    v = conn.execute("SELECT * FROM videos WHERE video_id=?", (f["video_id"],)).fetchone()
+    grund = ("Wiederholung · " if w["art"] == "wdh" else "") + f"Serie · Staffel {f['staffel']}, Folge {f['folge']}"
+    conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, block, sender) "
+                 "VALUES (?, 'serie', ?, 'geplant', ?,?,?)",
+                 (f["video_id"], f"{grund} · {serien.titel({**f, 'wiederholung': False})}", db.now_iso(),
+                  sd.block_at(end, prof)["id"], prof["id"]))
+    serien.wunsch_vergeben(w, conn)
+    dauer = float((v["duration_s"] if v else f.get("dauer_s")) or 0)
+    ctx.append(Slot(f["video_id"], v["channel_id"] if v else "", json.loads(v["topics"] or "[]") if v else [],
+                    (v["format"] or "") if v else "", "serie", title_tokens(v["title"]) if v else set(), end, dauer))
+    return end + timedelta(seconds=dauer)
 
 
 def _next_still_fits(nxt: dict, now: datetime, avoid_topics: set[str]) -> bool:
@@ -933,8 +980,12 @@ def videothek_abspielen(video_id: str, mit_vorspann: bool = True) -> list[int]:
 KASSETTE_MAX_FOLGEN = 30
 
 
+KASSETTE_HINWEIS: dict = {"text": None}
+
+
 def _kassette_abspielen(kassetten_id: str) -> list[int]:
-    """Serien-Kassette: alle Folgen der Staffel nacheinander (Playlist), danach plant der Sender weiter."""
+    """Serien-Kassette: alle Folgen der Staffel nacheinander (Playlist), danach plant der Sender weiter.
+    Die Serie läuft außerdem auf dem Seriensender weiter (serien.aus_videothek)."""
     s, folgen = serien.kassette_folgen(kassetten_id)
     prof = sd.aktiv()
     block = sd.block_at(db.now(), prof)["id"]
@@ -942,6 +993,8 @@ def _kassette_abspielen(kassetten_id: str) -> list[int]:
     with db.tx() as conn:
         conn.execute("UPDATE program_schedule SET status='unterbrochen', ended_at=? WHERE status='laeuft'", (db.now_iso(),))
         conn.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geplant'")
+        ziel = serien.aus_videothek(s, folgen[0], conn)
+        KASSETTE_HINWEIS["text"] = f"{s['name']} läuft ab jetzt auch auf {ziel} weiter." if ziel else None
         for f in folgen[:KASSETTE_MAX_FOLGEN]:
             cur = conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, block, sender) "
                                "VALUES (?, 'film', ?, 'geplant', ?,?,?)",

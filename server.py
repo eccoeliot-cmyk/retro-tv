@@ -415,8 +415,9 @@ class Handler(BaseHTTPRequestHandler):
                 gespeichert.loeschen(int(body.get("id", 0)))
                 return self.send_json({"liste": gespeichert.liste()})
             if url.path == "/api/videothek/abspielen":
+                planner.KASSETTE_HINWEIS["text"] = None
                 planner.videothek_abspielen(str(body.get("id", "")), bool(body.get("vorspann", True)))
-                return self.send_json(planner.program_view())
+                return self.send_json({**planner.program_view(), "hinweis": planner.KASSETTE_HINWEIS["text"]})
             if url.path == "/api/program/skip_planned":
                 row = planner.skip_planned(int(body.get("id", 0)))
                 if not row:

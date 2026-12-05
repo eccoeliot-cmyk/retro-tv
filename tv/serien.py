@@ -17,7 +17,7 @@ import re
 import time
 import urllib.parse
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import db, sehverzeichnis
 
@@ -61,6 +61,15 @@ CREATE TABLE IF NOT EXISTS serien_stand (       -- welche Serie ein Sender gerad
     staffel     INTEGER NOT NULL,
     folge       INTEGER NOT NULL,
     seit        TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS serien_wunsch (      -- im Regal angefangen: läuft auf diesem Sender weiter, auch wenn
+    schluessel  TEXT PRIMARY KEY,               -- sie dort sonst nicht hinpassen würde (gezielt für einen anderen gesucht)
+    sender      TEXT NOT NULL,
+    ts          TEXT NOT NULL,
+    zeit        TEXT,                           -- tägliche Uhrzeit (Ortszeit HH:MM) – ungefähr, wann sie angefangen wurde
+    vid         TEXT,                           -- zuletzt zu dieser Zeit eingeplante Folge …
+    vid_ts      TEXT,                           -- … und ihr Termin (UTC); 12 Stunden später: Wiederholung woanders
+    wdh_vid     TEXT                            -- zuletzt als Wiederholung eingeplante Folge
 );
 CREATE TABLE IF NOT EXISTS serien_fertig (      -- zu Ende gezeigt: kommt auf diesem Sender nicht wieder
     sender      TEXT NOT NULL,
@@ -285,10 +294,12 @@ def naechste_folge(prof: dict, conn=None) -> dict | None:
     Ändert nichts – gemerkt wird erst mit folge_vergeben()."""
     if not prof.get("serie"):
         return None
-    serien = {k: s for k, s in alle().items() if passt(prof, s)}
+    q = _leser(conn)
+    gewuenscht = {r["schluessel"] for r in q("SELECT schluessel FROM serien_wunsch WHERE sender=?",
+                                             (prof["id"].split("#")[0],))}
+    serien = {k: s for k, s in alle().items() if passt(prof, s) or k in gewuenscht}
     if not serien:
         return None
-    q = _leser(conn)
     stand = next(iter(q("SELECT * FROM serien_stand WHERE sender=?", (prof["id"],))), None)
     gelaufen = _gelaufen(q)
     im_programm = {r["video_id"] for r in q("SELECT video_id FROM program_schedule WHERE status IN ('laeuft','geplant')")}
@@ -350,6 +361,137 @@ def folge_vergeben(sender_id: str, f: dict, conn=None) -> None:
                      "ON CONFLICT(sender) DO UPDATE SET schluessel=excluded.schluessel, name=excluded.name, "
                      "staffel=excluded.staffel, folge=excluded.folge, seit=excluded.seit",
                      (sender_id, f["schluessel"], f["name"], f["staffel"], f["folge"], db.now_iso()))
+
+
+SERIEN_SENDER = "serien"
+
+
+def aus_videothek(s: dict, erste: dict, conn) -> str | None:
+    """Serie im Regal angefangen: Sie läuft auf dem Seriensender weiter – so kommt Abwechslung durch das, was man
+    selbst wählt. Läuft sie schon irgendwo, bleibt alles, wie es ist. Sonst übernimmt sie einen freien Platz oder
+    den, der am längsten nichts gesendet hat. Die verdrängte Serie gilt nicht als beendet: Sie kommt später an der
+    Stelle wieder, an der sie war (Gesehenes kommt nicht wieder). Gibt den Sendernamen zurück oder None."""
+    from . import sender as sd
+    prof = sd.profil(SERIEN_SENDER)
+    if prof["id"] != SERIEN_SENDER or not prof.get("serie"):
+        return None                                   # kein Seriensender (z. B. umgewidmet)
+    k = s["schluessel"]
+    if conn.execute("SELECT 1 FROM serien_stand WHERE schluessel=?", (k,)).fetchone():
+        return None                                   # läuft schon auf einem Sender
+    cfg = prof["serie"] if isinstance(prof["serie"], dict) else {}
+    plaetze = [f"{SERIEN_SENDER}#{i}" for i in range(int(cfg.get("parallel") or 4))]
+    belegt = {r["sender"]: r for r in conn.execute(
+        f"SELECT * FROM serien_stand WHERE sender IN ({','.join('?' * len(plaetze))})", plaetze).fetchall()}
+    frei = [p for p in plaetze if p not in belegt]
+    platz = frei[0] if frei else min(plaetze, key=lambda p: belegt[p]["seit"])
+    alt = belegt.get(platz)
+    if alt:                                           # schon vorgemerkte Folgen der verdrängten Serie fallen weg
+        alte_folgen = [r["video_id"] for r in conn.execute("SELECT video_id FROM serien_folgen WHERE schluessel=?",
+                                                           (alt["schluessel"],)).fetchall()]
+        for i in range(0, len(alte_folgen), 500):
+            teil = alte_folgen[i:i + 500]
+            conn.execute(f"UPDATE program_schedule SET status='verworfen' WHERE sender=? AND kind='serie' "
+                         f"AND status IN ('geplant','geparkt') AND video_id IN ({','.join('?' * len(teil))})",
+                         [SERIEN_SENDER, *teil])
+    conn.execute("INSERT OR REPLACE INTO serien_stand (sender, schluessel, name, staffel, folge, seit) VALUES (?,?,?,?,?,?)",
+                 (platz, k, s["name"], erste["staffel"], max(0, erste["folge"] - 1), db.now_iso()))
+    jetzt = db.now()
+    zeit = _viertelstunde(jetzt)
+    heute = datetime.combine(jetzt.astimezone().date(), _hhmm(zeit)).astimezone()
+    # heute läuft sie schon aus dem Regal: die feste Zeit beginnt morgen; die Wiederholung (12 h später) gilt
+    # schon für die eben angefangene Folge
+    conn.execute("INSERT OR REPLACE INTO serien_wunsch (schluessel, sender, ts, zeit, vid, vid_ts, wdh_vid) "
+                 "VALUES (?,?,?,?,?,?,NULL)", (k, SERIEN_SENDER, db.now_iso(), zeit, erste["video_id"], _utc(heute)))
+    return prof.get("name") or SERIEN_SENDER
+
+
+# --------------------------------------------------------------------------- Wunschserien zu festen Zeiten
+
+WUNSCH_FENSTER = timedelta(minutes=45)  # „zu ähnlicher Zeit“: so weit davor darf sie eine schwache Sendung ersetzen
+WUNSCH_WDH = timedelta(hours=12)        # Wiederholung woanders, falls die Folge noch nicht gesehen wurde
+WUNSCH_SERIENSENDER_VOR = timedelta(minutes=15)   # auf dem Seriensender: ab so kurz vorher ist sie dran
+
+
+def _hhmm(s: str):
+    h, m = s.split(":")
+    return datetime.min.replace(hour=int(h), minute=int(m)).time()
+
+
+def _viertelstunde(dt: datetime) -> str:
+    lt = dt.astimezone()
+    m = (lt.hour * 60 + lt.minute + 7) // 15 * 15 % (24 * 60)
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _utc(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def wdh_sender(s: dict) -> str | None:
+    """Wo die Wiederholung läuft: ein anderer Sender mit Serienplatz, zu dem die Serie passt (Genre/Thema) –
+    lieber einer mit eigenem Genre als das Hauptprogramm. Reine Film-/Seriensender nicht."""
+    from . import sender as sd
+    ohne_ziel = {**s, "sender": set()}
+    passend = [p for p in sd.alle() if p.get("serie") and not p.get("nur") and p["id"] != SERIEN_SENDER
+               and passt(p, ohne_ziel)]
+    if not passend:
+        return None
+    gezielt = [p for p in passend if p["id"] in {x.split("#")[0] for x in s.get("sender") or ()}]
+    eigen = [p for p in passend if isinstance(p["serie"], dict) and p["serie"].get("kategorien")]
+    return (gezielt or eigen or passend)[0]["id"]
+
+
+def wunsch_termin(prof: dict, ab: datetime, conn=None) -> dict | None:
+    """Steht auf diesem Sender um `ab` eine Wunschserie an? Auf dem Seriensender täglich die nächste Folge zur
+    gewohnten Zeit, auf dem passenden anderen Sender 12 Stunden danach dieselbe Folge noch einmal – aber nur,
+    wenn sie noch nicht gesehen wurde. Liefert {art: 'wunsch'|'wdh', beginn, folge, stand_id} oder None."""
+    q = _leser(conn)
+    rows = q("SELECT * FROM serien_wunsch WHERE zeit IS NOT NULL")
+    if not rows:
+        return None
+    ab = ab.astimezone()
+    gelaufen = None
+    for r in rows:
+        if prof["id"] == SERIEN_SENDER and prof.get("nur") == "serien":
+            for tag in (ab.date() - timedelta(days=1), ab.date(), ab.date() + timedelta(days=1)):
+                beginn = datetime.combine(tag, _hhmm(r["zeit"])).astimezone()
+                if not (beginn - WUNSCH_FENSTER <= ab <= beginn + WUNSCH_FENSTER) or r["vid_ts"] == _utc(beginn):
+                    continue
+                if r["vid_ts"] and db.parse_ts(r["vid_ts"]) >= beginn:
+                    continue
+                stand = next(iter(q("SELECT sender FROM serien_stand WHERE schluessel=?", (r["schluessel"],))), None)
+                if not stand or not stand["sender"].startswith(SERIEN_SENDER + "#"):
+                    continue                          # inzwischen verdrängt: keine feste Zeit mehr
+                f = naechste_folge({**prof, "id": stand["sender"]}, conn)
+                if f and f["schluessel"] == r["schluessel"] and not f.get("wiederholung"):
+                    return {"art": "wunsch", "beginn": beginn, "folge": f, "stand_id": stand["sender"]}
+        elif r["vid"] and r["vid_ts"] and r["wdh_vid"] != r["vid"]:
+            beginn = db.parse_ts(r["vid_ts"]) + WUNSCH_WDH
+            if not (beginn - WUNSCH_FENSTER <= ab <= beginn + WUNSCH_FENSTER):
+                continue
+            s = alle().get(r["schluessel"])
+            if not s or wdh_sender(s) != prof["id"]:
+                continue
+            if gelaufen is None:
+                gelaufen = _gelaufen(q)
+            if r["vid"] in gelaufen:
+                continue                              # schon gesehen (oder läuft gerade): keine Wiederholung
+            f = next((x for x in s["folgen"] if x["video_id"] == r["vid"]), None)
+            if f:
+                return {"art": "wdh", "beginn": beginn, "stand_id": None,
+                        "folge": {**f, "schluessel": s["schluessel"], "name": s["name"], "wiederholung": True}}
+    return None
+
+
+def wunsch_vergeben(t: dict, conn) -> None:
+    """Termin aus wunsch_termin() ist eingeplant."""
+    f = t["folge"]
+    if t["art"] == "wunsch":
+        folge_vergeben(t["stand_id"], f, conn)
+        conn.execute("UPDATE serien_wunsch SET vid=?, vid_ts=? WHERE schluessel=?",
+                     (f["video_id"], _utc(t["beginn"]), f["schluessel"]))
+    else:
+        conn.execute("UPDATE serien_wunsch SET wdh_vid=? WHERE schluessel=?", (f["video_id"], f["schluessel"]))
 
 
 def titel(f: dict) -> str:
