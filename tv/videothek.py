@@ -102,6 +102,9 @@ FILMKANAL_MIN_ERKANNT = 2       # so viele erkannte Spielfilme (und mindestens d
 KANAL_SEITE_ABSTAND_S = 120      # Upload-Listen der Filmkanäle: höchstens alle 2 Minuten eine Seite (1 Einheit) …
 KANAL_SEITEN_PRO_TAG = 150       # … und höchstens 150 Seiten am Tag
 KANAL_NEU_ABSTAND_H = 24         # durchgesehene Filmkanäle einmal am Tag auf Neues prüfen
+# Bekannte Filmanbieter mit vielen ganzen Spielfilmen: ihre Kanäle (auch Ableger) einmal suchen (100 Einheiten je
+# Name) und als Filmkanal Seite für Seite durchsehen
+FILMKANAL_NAMEN = ("Moviedome",)
 TMDB_API = "https://api.themoviedb.org/3/"
 TMDB_BILD = "https://image.tmdb.org/t/p/w342"
 TMDB_PRO_TAKT = 4                # deutsche Plakate für schon erkannte Filme nachrüsten: 4 pro Durchlauf
@@ -1366,7 +1369,39 @@ def kanal_takt(youtube) -> str | None:
     return f"Videothek: Filmkanal {k['name'] or k['channel_id']} – {treffer} Uploads, {neu} neu"
 
 
+def filmkanaele_suchen(youtube) -> str | None:
+    """Kanäle der bekannten Filmanbieter (FILMKANAL_NAMEN) einmalig suchen und als Filmkanal vormerken."""
+    if not hasattr(youtube, "search_channels"):
+        return None
+    for name in FILMKANAL_NAMEN:
+        q = f"kanalname:{name}"
+        if db.one("SELECT 1 AS x FROM videothek_suchen WHERE art='kanalname' AND query=? AND fehler IS NULL", (q,)):
+            continue
+        treffer, neu, fehler = 0, 0, None
+        try:
+            kanaele = [k for k in youtube.search_channels(name, 10) if _such_norm(name) in _such_norm(k["title"])]
+            treffer = len(kanaele)
+            with db.tx() as conn:
+                for k in kanaele:
+                    neu += conn.execute("INSERT INTO videothek_kanaele (channel_id, name, filmkanal) VALUES (?,?,1) "
+                                        "ON CONFLICT(channel_id) DO NOTHING", (k["channel_id"], k["title"])).rowcount
+                    conn.execute("UPDATE videothek_kanaele SET filmkanal=1 WHERE channel_id=? AND gesperrt=0",
+                                 (k["channel_id"],))
+        except youtube.YouTubeError as e:
+            fehler = str(e)
+            raise
+        finally:
+            with db.tx() as conn:
+                conn.execute("INSERT INTO videothek_suchen (ts, art, query, treffer, neu, fehler) VALUES (?, 'kanalname', ?,?,?,?)",
+                             (db.now_iso(), q, treffer, neu, fehler))
+        return f"Videothek: Kanäle von {name} – {treffer} gefunden, {neu} neu"
+    return None
+
+
 def takt(youtube) -> str | None:
+    meldung = filmkanaele_suchen(youtube)
+    if meldung:
+        return meldung
     meldung = suchen(youtube)
     meldung = kanal_takt(youtube) or meldung        # Abgleich läuft im eigenen Faden (abgleich_dauerlauf)
     tmdb_takt()

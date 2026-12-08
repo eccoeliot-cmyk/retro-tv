@@ -1128,6 +1128,47 @@ def gespeichert_abspielen(video_id: str, ab_stelle: bool = False) -> int:
 
 
 @_seriell
+def letztes_abspielen(aktuell: str | None = None) -> dict:
+    """Menüpunkt „Letztes Video“: das zuletzt gesehene Video (nicht das laufende) sofort zeigen – ab der gemerkten
+    Stelle oder von vorn. Die laufende Sendung wird unterbrochen (fortsetzbar), danach plant der Sender weiter."""
+    from . import letztes
+    e = letztes.letztes(aktuell)
+    if not e:
+        raise ValueError("Es gibt noch kein letztes Video.")
+    start = letztes.startstelle(e)
+    _selbst_zeigen(e["video_id"], start, "Letztes Video")
+    return {**e, "start_s": start}
+
+
+@_seriell
+def verlauf_abspielen(video_id: str, ab_stelle: bool = False) -> dict:
+    """Menüpunkt „Verlauf“: ein früher gestreamtes Video sofort zeigen – von vorn oder ab der gemerkten Stelle."""
+    from . import letztes
+    v = db.one("SELECT video_id, title FROM videos WHERE video_id=?", (video_id,))
+    if not v:
+        raise ValueError("Dieses Video gibt es nicht mehr.")
+    e = letztes.eintrag(video_id)
+    start = letztes.startstelle(e) if ab_stelle and e else None
+    _selbst_zeigen(video_id, start, "Verlauf")
+    return {"video_id": video_id, "titel": v["title"], "start_s": start}
+
+
+def _selbst_zeigen(video_id: str, start: int | None, quelle: str) -> None:
+    """Selbst gewähltes Video sofort: laufende Sendung unterbrochen (fortsetzbar), Geplantes verworfen; der Sender
+    plant danach im Hintergrund weiter."""
+    prof = sd.aktiv()
+    with db.tx() as conn:
+        conn.execute("UPDATE program_schedule SET status='unterbrochen', ended_at=? WHERE status='laeuft'", (db.now_iso(),))
+        conn.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geplant'")
+        conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, start_s, block, sender) "
+                     "VALUES (?, 'gespeichert', ?, 'geplant', ?, ?, ?, ?)",
+                     (video_id, f"{quelle} · " + (f"weiter ab {start // 60}:{start % 60:02d}" if start else "von vorn"),
+                      db.now_iso(), start, sd.block_at(db.now(), prof)["id"], prof["id"]))
+    _promote_next()
+    nachplanen_spaeter()
+
+
+@_seriell
 def skip_planned(schedule_id: int) -> dict | None:
     """Eine Sendung aus der Vorschau streichen (noch nicht gelaufen). Gibt die gestrichene Zeile zurück."""
     row = db.one("SELECT id, video_id, kind FROM program_schedule WHERE id=? AND status='geplant'", (schedule_id,))

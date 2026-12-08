@@ -309,6 +309,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/events":
                 limit = max(1, min(int(qs.get("limit", 50)), 500))
                 return self.send_json({"events": db.rows("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))})
+            if url.path == "/api/verlauf":
+                from tv import letztes
+                return self.send_json({"verlauf": letztes.verlauf()})
             if url.path == "/api/history":
                 return self.send_json({"history": db.rows(
                     """SELECT s.id, s.status, s.kind, s.reason, s.started_at, s.watched_s, v.title, v.channel_title, v.duration_s
@@ -449,6 +452,24 @@ class Handler(BaseHTTPRequestHandler):
                 from tv import gespeichert
                 e = gespeichert.speichern(str(body.get("video_id", "")), body.get("position"))
                 return self.send_json({"eintrag": e, "liste": gespeichert.liste()})
+            if url.path == "/api/letztes":
+                from tv import letztes
+                pos = body.get("position")
+                return self.send_json({"eintrag": letztes.merken(str(body.get("video_id", "")),
+                                                                 float(pos) if isinstance(pos, (int, float)) else None,
+                                                                 body.get("kind"))})
+            if url.path == "/api/letztes/abspielen":
+                try:
+                    e = planner.letztes_abspielen(str(body.get("aktuell") or "") or None)
+                except ValueError as err:
+                    return self.send_json({"error": str(err)}, 404)
+                return self.send_json({**planner.program_view(), "letztes": e})
+            if url.path == "/api/verlauf/abspielen":
+                try:
+                    e = planner.verlauf_abspielen(str(body.get("video_id", "")), bool(body.get("ab_stelle")))
+                except ValueError as err:
+                    return self.send_json({"error": str(err)}, 404)
+                return self.send_json({**planner.program_view(), "verlauf": e})
             if url.path == "/api/gespeichert/abspielen":
                 planner.gespeichert_abspielen(str(body.get("video_id", "")), bool(body.get("ab_stelle")))
                 return self.send_json(planner.program_view())

@@ -373,11 +373,12 @@ def init() -> None:
             sendeverwaltung = None
         if sendeverwaltung is not None:
             sendeverwaltung.init(conn, now_iso())
-        from . import eilmeldung, freunde, gespeichert, sendeplaetze, serien, umwidmung, videothek
+        from . import eilmeldung, freunde, gespeichert, letztes, sendeplaetze, serien, umwidmung, videothek
         eilmeldung.init(conn)
         umwidmung.init(conn)
         videothek.init(conn)
         gespeichert.init(conn)
+        letztes.init(conn)
         serien.init(conn)
         freunde.init(conn)
         sendeplaetze.init(conn)

@@ -213,6 +213,8 @@
   .gs-eintrag .m { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gs-eintrag .k { grid-row: span 2; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .gs-eintrag a { color: var(--muted); font-size: 12px; }
+  .vl-liste { max-height: none; }
+  .vl-tag { font-weight: 700; color: var(--accent); margin: 8px 0 0; font-size: 13px; letter-spacing: .03em; }
   .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .log .ty { color: var(--accent); display: inline-block; width: 96px; }
   .msg { font-size: 12px; color: var(--muted); min-height: 1.4em; }
@@ -925,6 +927,11 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
   <section class="panel">
     <h2>Gespeichert <span class="muted" id="gs-zahl" style="font-weight:400"></span></h2>
     <div class="gs-liste" id="gs-liste"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Verlauf <span class="muted" id="vl-zahl" style="font-weight:400"></span></h2>
+    <div class="gs-liste vl-liste" id="verlauf"></div>
   </section>
 
   <section class="panel">
@@ -1726,6 +1733,7 @@ function pultAktion(k) {
   else if (k === "tv") fernseher(false);
   else if (k === "linear") linearSchalten(!LIN.an);
   else if (k === "programm") programmNeu();
+  else if (k === "letztes") letztesVideo();
   else if (k === "freunde") freundeAuf();
   else if (k === "fix") { freundeFix(); return; }
   else if (k === "videothek") videothek(true);
@@ -1748,7 +1756,7 @@ function osdTaste(k, kiZiel, warAn) {
     antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")), retro: "RETRO " + EIN_AUS(!document.body.classList.contains("modern")),
     vollbild: "VOLLBILD", videothek: "VIDEOTHEK", video: "VHS-VORSPANN " + EIN_AUS(VT.vorspann),
     ki: "KI " + EIN_AUS(kiZiel), speichern: c ? "SPEICHERN" : null, laden: "KASSETTEN",
-    linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …", freunde: "FREUNDE",
+    linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …", letztes: "LETZTES VIDEO", freunde: "FREUNDE",
   }[k];
   if (text) osd(text);
 }
@@ -2385,6 +2393,7 @@ const OPTIONEN = [
   { name: "Linear", an: () => LIN.an, taste: "linear" },
   { name: "Fix (Freundes-Mix)", an: () => FR_FIX, taste: "fix" },
   { name: "Programm neu zusammenstellen", taste: "programm", aktion: true },
+  { name: "Letztes Video", taste: "letztes", aktion: true },
   null,
   { name: "Über dich", bereich: bereichVon("#selbst-saetze"), titel: "Was ich über dich zu wissen glaube" },
   { name: "Notizzettel", bereich: bereichVon("#note") },
@@ -2393,6 +2402,7 @@ const OPTIONEN = [
   { name: "Archiv", bereich: bereichVon("#stats"), titel: "Beschaffung & Archiv" },
   { name: "Kanäle", bereich: bereichVon("#channels") },
   { name: "Gespeichert", bereich: bereichVon("#gs-liste") },
+  { name: "Verlauf", bereich: bereichVon("#verlauf"), titel: "Verlauf – die letzten 30 Tage", auf: verlaufLaden },
   { name: "Gesendet", bereich: bereichVon("#history") },
   { name: "API", bereich: bereichVon("#key"), titel: "API-Schlüssel und Einstellungen" },
 ];
@@ -2444,6 +2454,7 @@ function optionWaehlen(i) {
     $("opt-titel").textContent = (o.titel || o.name).toUpperCase();
     $("optionen").classList.add("bereich");
     $("opt-bereich").scrollTop = 0;
+    o.auf?.();
     return;
   }
   pultAktion(o.taste);
@@ -2765,6 +2776,14 @@ $("btn-power").onclick = async () => {
     const b = GS.wartet; GS.wartet = null;
     program = await api("/api/gespeichert/abspielen", b).catch((e) => { toast(e.message); return program; });
   }
+  if (VL.wartet) {                    // im Verlauf gewählt, bevor eingeschaltet war
+    const b = VL.wartet; VL.wartet = null;
+    program = await api("/api/verlauf/abspielen", b).catch((e) => { toast(e.message); return program; });
+  }
+  if (LETZT.wartet) {                 // „Letztes Video“ gewählt, bevor eingeschaltet war
+    LETZT.wartet = false;
+    program = await api("/api/letztes/abspielen", {}).catch((e) => { toast(e.message); return program; });
+  }
   if (VT.wartet) {                    // Film im Regal gewählt, bevor eingeschaltet war
     const id = VT.wartet; VT.wartet = null;
     program = await api("/api/videothek/abspielen", { id, vorspann: VT.vorspann }).catch((e) => { toast(e.message); return program; });
@@ -2835,13 +2854,39 @@ async function advance(outcome, extra = {}) {
   playCurrent();
 }
 
+// „Letztes Video“: beim Start jeder Sendung Link und Stelle merken, danach alle 15 Minuten die Stelle (mit Zeitstempel)
+const LETZT = { id: null, ts: 0, wartet: false, ALLE_MS: 15 * 60000 };
+function letztesMerken() {
+  const c = program.current;
+  if (!c || loadedId !== c.id) return;
+  if (LETZT.id === c.id && Date.now() - LETZT.ts < LETZT.ALLE_MS) return;
+  LETZT.id = c.id; LETZT.ts = Date.now();
+  api("/api/letztes", { video_id: c.video_id, position: pos(), kind: c.kind }).catch(() => {});
+}
+async function letztesVideo() {
+  if (!powered) { LETZT.wartet = true; $("btn-power").click(); return; }
+  if (program.current) logEvent("videothek", { position: pos(), duration: dur(), payload: { nach: "letztes" } });
+  if (program.current) letztesStelle();
+  try {
+    program = await api("/api/letztes/abspielen", { aktuell: program.current?.video_id });
+    renderProgram();
+    if (playerReady) playCurrent();
+    const e = program.letztes;
+    if (e) toast(`Letztes Video: ${e.titel}` + (e.start_s ? ` – weiter ab ${fmtDur(e.start_s)}` : " – von vorn"));
+  } catch (err) { toast(err.message); }
+}
+function letztesStelle() {                 // vor dem Wechsel: die aktuelle Stelle der laufenden Sendung festhalten
+  const c = program.current;
+  if (c && loadedId === c.id) api("/api/letztes", { video_id: c.video_id, position: pos(), kind: c.kind }).catch(() => {});
+}
 const STATE = { 1: "playing", 2: "paused", 0: "ended" };
 function onStateChange(ev) {
   const type = STATE[ev.data];
   clearInterval(heartbeat);
   if (ev.data === 1) {
     rauschenEnde();
-    heartbeat = setInterval(() => { logEvent("heartbeat", { position: pos(), duration: dur() }); bauchbindeTakt(); }, 5000);
+    letztesMerken();
+    heartbeat = setInterval(() => { logEvent("heartbeat", { position: pos(), duration: dur() }); bauchbindeTakt(); letztesMerken(); }, 5000);
     bauchbindeTakt();
     vhsStart();
   }
@@ -3112,6 +3157,54 @@ async function refreshHistory() {
       `${esc(e.video_id || "")}${e.position != null ? " @" + fmtDur(e.position) : ""}${e.payload ? " " + esc(e.payload) : ""}</div>`).join("");
   } catch (e) {}
 }
+
+// ------------------------------------------------------------------ Verlauf (Menü OPTIONEN)
+// Alles, was in den letzten 30 Tagen über die App lief – nach Tagen, das zuletzt gesehene zuerst; von dort erneut
+// abspielen (von vorn oder ab der gemerkten Stelle) oder auf YouTube öffnen.
+async function verlaufLaden() {
+  $("verlauf").innerHTML = '<div class="empty">Wird geladen …</div>';
+  let liste = [];
+  try { liste = (await api("/api/verlauf")).verlauf || []; } catch (e) { $("verlauf").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  $("vl-zahl").textContent = liste.length ? `· ${liste.length}` : "";
+  let tag = "";
+  $("verlauf").innerHTML = liste.map((e) => {
+    const d = new Date(e.zuletzt);
+    const t = d.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "2-digit" });
+    const kopf = t !== tag ? `<div class="vl-tag">${esc(t)}</div>` : "";
+    tag = t;
+    return kopf + `<div class="gs-eintrag"><div class="t" title="${esc(e.title)}">${esc(e.title)}</div>` +
+      `<div class="k"><button class="small" data-vl-play="${esc(e.video_id)}">▶ von vorn</button>` +
+      (e.ab_s ? `<button class="small" data-vl-play="${esc(e.video_id)}" data-ab="1">▶ ab ${fmtDur(e.ab_s)}</button>` : "") +
+      `<button class="small${e.bewertung === "up" ? " on" : ""}" data-vl-wert="up" data-vid="${esc(e.video_id)}" title="Favorit: gefällt mir – mehr davon">👍</button>` +
+      `<button class="small${e.bewertung === "down" ? " on" : ""}" data-vl-wert="down" data-vid="${esc(e.video_id)}" title="Gefällt mir nicht – weniger davon">👎</button></div>` +
+      `<div class="m">${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} · ${esc(e.channel_title || "")} · ` +
+      `${fmtDur(e.duration_s)}${e.mal > 1 ? ` · ${e.mal}× gelaufen` : ""} · ` +
+      `<a href="${esc(e.link)}" target="_blank" rel="noopener">auf YouTube öffnen</a></div></div>`;
+  }).join("") || '<div class="empty">In den letzten 30 Tagen lief noch nichts.</div>';
+}
+$("verlauf").addEventListener("click", async (ev) => {
+  const w = ev.target.closest("[data-vl-wert]");
+  if (w) {                                  // bewerten, ohne es abzuspielen – fließt ins Interessenprofil ein
+    const wert = w.dataset.vlWert;
+    if (w.classList.contains("on")) return toast(wert === "up" ? "👍 ist schon vermerkt." : "👎 ist schon vermerkt.");
+    await api("/api/events", { session_id: "verlauf", type: "feedback", video_id: w.dataset.vid,
+                               payload: { value: wert, reason: null, quelle: "verlauf" } }).catch((e) => toast(e.message));
+    w.parentElement.querySelectorAll("[data-vl-wert]").forEach((x) => x.classList.toggle("on", x === w));
+    return toast(wert === "up" ? "👍 Favorit – mehr davon." : "👎 Gemerkt – weniger davon.");
+  }
+  const b = ev.target.closest("[data-vl-play]");
+  if (!b) return;
+  const body = { video_id: b.dataset.vlPlay, ab_stelle: !!b.dataset.ab };
+  if (!powered) { VL.wartet = body; optionenZu(); $("btn-power").click(); return; }
+  if (program.current) { logEvent("videothek", { position: pos(), duration: dur(), payload: { nach: "verlauf" } }); letztesStelle(); }
+  try {
+    program = await api("/api/verlauf/abspielen", body);
+    renderProgram();
+    if (playerReady) playCurrent();
+    optionenZu();
+  } catch (err) { toast(err.message); }
+});
+const VL = { wartet: null };
 
 // ------------------------------------------------------------------ Gespeichert (Taste SPEICHERN)
 const GS = { liste: [], ids: new Set() };

@@ -149,8 +149,8 @@ try:
     pruefe("Sitcom → Comedy, nicht True Crime", serien.passt(co, alle["probelacher"]) and not serien.passt(tc, alle["probelacher"]))
     pruefe("Aktuell zeigt keine Serien", not serien.passt(sd.profil("aktuell"), alle["probewache"]))
     such = serien.naechste_suche()
-    pruefe("Suche: bekannteste noch nicht vorhandene Serie, „ganze Folge deutsch“",
-           such and such["query"] == "Nie gesucht ganze Folge deutsch" and such["sender"] == "comedy")
+    pruefe("Suche: bekannteste noch nicht vorhandene Serie, zuerst als Playlist („komplette Serie“)",
+           such and such["query"] == "Nie gesucht komplette Serie" and such["art"] == "playlist" and such["sender"] == "comedy")
 
     print("4. Folge für Folge")
     with db.tx() as c:

@@ -53,6 +53,8 @@ WIKI_KATEGORIEN = ("Kriminal-Fernsehserie", "Sitcom", "Comedy-Fernsehserie", "Ac
                    "Dokumentarreihe", "Zeichentrickserie", "Seifenoper", "Westernfernsehserie",
                    "Fernsehserie (Deutschland)", "Fernsehserie (Vereinigte Staaten)")
 SUCH_RUHE_TAGE = 7               # derselbe Suchbegriff ruht eine Woche
+PLAYLISTS_PRO_SUCHE = 3          # Playlist-Suche: so viele passende Playlists lesen …
+PLAYLIST_SEITEN_MAX = 6          # … je höchstens 300 Videos (1 Einheit je 50, dazu die Details)
 KATALOG_ABSTAND_S = 600
 
 SCHEMA = """
@@ -156,7 +158,7 @@ _FUELL = re.compile(r"\b(ganze|komplette|volle)\s+(folgen?|episoden?)\b|\b(in )?
 _STAFFEL_KOMPLETT = re.compile(
     r"\b(?:komplette|ganze|gesamte|volle)\s+(?:staffel|season|serie)\b|\b(?:staffel|season)\s*\d{1,2}\s*(?:komplett|complete|"
     r"am stück|in voller länge)\b|\balle\s+folgen\b|\b(?:folgen?|episoden?)\s*\d{1,3}\s*(?:-|–|bis)\s*\d{1,3}\b|\bmarathon\b", re.I)
-_STAFFEL_FUELL = re.compile(r"\b(?:komplette|ganze|gesamte|volle)\s+(?:staffel|season|serie)\b|\bkomplett\b|\bcomplete\b|"
+_STAFFEL_FUELL = re.compile(r"\b(?:(?:die|der|das)\s+)?(?:komplette|ganze|gesamte|volle)\s+(?:staffel|season|serie)\b|\bkomplett\b|\bcomplete\b|"
                             r"\bam stück\b|\bin voller länge\b|\balle\s+folgen\b|\bmarathon\b|"
                             r"\b(?:folgen?|episoden?)\s*\d{1,3}\s*(?:-|–|bis)\s*\d{1,3}\b", re.I)
 
@@ -180,7 +182,10 @@ def staffel_lesen(titel: str) -> tuple[str, int] | None:
         staffel = int(st.group(1)) if st else 1
         st_hier = _STAFFEL.search(seg)
         vorn = seg[:min(m.start(), st_hier.start() if st_hier else m.start())]
+        vorn = re.sub(r"(?i)\b(?:die|der|das)\s*$", "", vorn.rstrip())   # „… - die komplette Serie“
         name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", vorn))
+        if len(name) < 3:                             # „Komplette Serie: Pumuckl“ – der Name steht dahinter
+            name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", seg[m.end():]))
         if len(name) < 3 and i > 0:
             name = _name_aufraeumen(_STAFFEL_FUELL.sub(" ", teile[i - 1]))
         if len(name) < 3 and i + 1 < len(teile):
@@ -802,9 +807,9 @@ def naechste_suche() -> dict | None:
     ruhe = (db.now() - timedelta(days=SUCH_RUHE_TAGE)).isoformat(timespec="seconds")
     kuerzlich = {r["query"] for r in db.rows("SELECT query FROM serien_suchen WHERE ts >= ?", (ruhe,))}
     for st in db.rows("SELECT * FROM serien_stand ORDER BY seit"):
-        q = f"{st['name']} ganze Folge deutsch"
-        if q not in kuerzlich:
-            return {"sender": st["sender"], "query": q, "gezielt": st["schluessel"], "name": st["name"]}
+        for art, q in (("playlist", _playlist_query(st["name"])), ("video", f"{st['name']} ganze Folge deutsch")):
+            if q not in kuerzlich:
+                return {"sender": st["sender"], "query": q, "art": art, "gezielt": st["schluessel"], "name": st["name"]}
     profile = [p for p in sd.alle() if p.get("serie")]
     if not profile:
         return None
@@ -815,8 +820,11 @@ def naechste_suche() -> dict | None:
     offen.sort(key=_bekanntheit, reverse=True)
 
     def plan(prof: dict, v: dict) -> dict:
-        return {"sender": prof["id"], "query": f"{v['name']} ganze Folge deutsch", "gezielt": v["schluessel"],
-                "name": v["name"], "vorschlag": v["schluessel"]}
+        # zuerst Playlists (dort steht eine Serie oft vollständig und geordnet), brachte das nichts: Einzelvideos
+        q = _playlist_query(v["name"])
+        art = "playlist" if q not in kuerzlich else "video"
+        return {"sender": prof["id"], "query": q if art == "playlist" else f"{v['name']} ganze Folge deutsch", "art": art,
+                "gezielt": v["schluessel"], "name": v["name"], "vorschlag": v["schluessel"]}
 
     def passende(prof: dict, v: dict) -> bool:
         cfg = prof["serie"] if isinstance(prof["serie"], dict) else {}
@@ -912,6 +920,11 @@ def suchen(youtube) -> str | None:
     treffer = neu = 0
     fehler = None
     try:
+        if plan.get("art") == "playlist":
+            if not hasattr(youtube, "search_playlists"):
+                return None
+            treffer, neu = _playlists_lesen(youtube, plan)
+            return f"Serien: Playlists „{plan['query']}“ – {treffer} passende, {neu} neue Folgen"
         ids = youtube.search_ids(plan["query"], 50, None, None, "long")
         treffer = len(ids)
         bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen UNION SELECT video_id FROM serien_staffelvideos")}
@@ -944,10 +957,79 @@ def suchen(youtube) -> str | None:
         with db.tx() as conn:
             conn.execute("INSERT INTO serien_suchen (ts, sender, query, treffer, neu, fehler) VALUES (?,?,?,?,?,?)",
                          (db.now_iso(), plan["sender"], plan["query"], treffer, neu, fehler))
-            if plan.get("vorschlag"):
+            if plan.get("vorschlag") and (neu or plan.get("art") != "playlist"):   # leere Playlist-Suche: noch Einzelvideos
                 conn.execute("UPDATE serien_vorschlaege SET gesucht=?, neu=? WHERE schluessel=?",
                              (db.now_iso(), neu, plan["vorschlag"]))
     return f"Serien: „{plan['query']}“ – {treffer} Treffer, {neu} neue Folgen"
+
+
+def _playlist_query(name: str) -> str:
+    return f"{name} komplette Serie"
+
+
+def _folgentauglich(d: dict, deutsch: bool = False) -> bool:
+    """Taugt als ganze Folge (Länge, abspielbar, deutsch) – auch ohne Folgennummer im Titel."""
+    from .videothek import _deutsch
+    if not (FOLGE_MIN_S <= (d.get("duration_s") or 0) <= FOLGE_MAX_S) or NICHT_SERIE.search(d.get("title") or ""):
+        return False
+    if not (d.get("embeddable") and not d.get("blocked_here") and (d.get("live") or "none") == "none"):
+        return False
+    return deutsch or _deutsch(d)
+
+
+def _playlists_lesen(youtube, plan: dict) -> tuple[int, int]:
+    """Playlists zur Serie suchen und lesen: die Reihenfolge der Playlist ist die Folgenreihenfolge. Steht keine
+    Folgennummer im Titel, zählt die Stelle in der Playlist (Staffel aus dem Playlist-Titel, sonst 1).
+    Rückgabe: (passende Playlists, neue Folgen)."""
+    g, name = plan["gezielt"], plan["name"]
+    quelle = f"serie:{plan['sender']}:{plan['query']}"
+    passend = [p for p in youtube.search_playlists(plan["query"], 10)
+               if _gehoert_zu(schluessel(p["title"]), g) and not NICHT_SERIE.search(p["title"])][:PLAYLISTS_PRO_SUCHE]
+    bekannt = {r["video_id"] for r in db.rows("SELECT video_id FROM serien_folgen UNION SELECT video_id FROM serien_staffelvideos")}
+    im_archiv = {r["video_id"] for r in db.rows("SELECT video_id FROM videos")}
+    neu = 0
+    for p in passend:
+        ids, seite = [], None
+        for _ in range(PLAYLIST_SEITEN_MAX):
+            teil, seite = youtube.playlist_seite(p["playlist_id"], seite)
+            ids += teil
+            if not seite:
+                break
+        details = {d["video_id"]: d for d in (youtube.video_details(ids) if ids else [])}
+        st = _STAFFEL.search(p["title"])
+        staffel = int(st.group(1)) if st else 1
+        deutsch = bool(re.search(r"(?i)deutsch|german", p["title"]))
+        stelle = 0
+        with db.tx() as conn:
+            for vid in ids:
+                d = details.get(vid)
+                if not d:
+                    continue
+                f = _als_folge(d)
+                if f and not _gehoert_zu(schluessel(f[0]), g):
+                    continue                              # andere Serie in derselben Playlist
+                if not f:
+                    sv = _als_staffelvideo(d)
+                    if sv and _gehoert_zu(schluessel(sv[0]), g):
+                        if vid not in bekannt:
+                            _video_anlegen(conn, d, quelle, im_archiv)
+                            _staffelvideo_merken(conn, vid, g, name, sv[1])
+                            bekannt.add(vid)
+                            neu += 1
+                        continue
+                    if not _folgentauglich(d, deutsch):
+                        continue
+                    stelle += 1
+                    f = (name, staffel, stelle)
+                else:
+                    stelle = f[2] if f[1] == staffel else stelle + 1
+                if vid in bekannt:
+                    continue
+                _folge_aufnehmen(conn, d, f, g, name, plan["sender"], quelle, im_archiv)
+                bekannt.add(vid)
+                neu += 1
+            _kanal_merken(conn, p.get("channel_id"), g, name, plan["sender"])
+    return len(passend), neu
 
 
 def kanaele_vormerken() -> None:

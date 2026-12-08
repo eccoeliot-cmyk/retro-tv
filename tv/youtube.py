@@ -162,12 +162,27 @@ def uploads_seite(channel_id: str, seite: str | None = None) -> tuple[list[str],
     Gibt (Video-IDs, Kennung der nächsten Seite oder None) zurück."""
     if not channel_id.startswith("UC"):
         return [], None
-    params = {"part": "contentDetails", "playlistId": "UU" + channel_id[2:], "maxResults": 50}
+    return playlist_seite("UU" + channel_id[2:], seite)
+
+
+def playlist_seite(playlist_id: str, seite: str | None = None) -> tuple[list[str], str | None]:
+    """Eine Seite (50) einer Playlist in ihrer Reihenfolge – 1 Einheit. (Video-IDs, nächste Seite oder None)."""
+    params = {"part": "contentDetails", "playlistId": playlist_id, "maxResults": 50}
     if seite:
         params["pageToken"] = seite
     data = api("playlistItems", params)
     ids = [it["contentDetails"]["videoId"] for it in data.get("items", []) if it.get("contentDetails", {}).get("videoId")]
     return ids, data.get("nextPageToken")
+
+
+def search_playlists(q: str, max_results: int = 10) -> list[dict]:
+    """Playlist-Suche (search.list type=playlist) – 100 Einheiten. Serien stehen oft geordnet in Playlists."""
+    cfg = load_config()
+    data = api("search", {"part": "snippet", "type": "playlist", "q": q, "maxResults": max(1, min(max_results, 50)),
+                          "regionCode": cfg.get("region", "DE"), "relevanceLanguage": cfg.get("language", "de")})
+    return [{"playlist_id": it["id"]["playlistId"], "title": it["snippet"].get("title") or "",
+             "channel_id": it["snippet"].get("channelId"), "channel_title": it["snippet"].get("channelTitle")}
+            for it in data.get("items", []) if it.get("id", {}).get("playlistId")]
 
 
 def search_channels(q: str, max_results: int = 5) -> list[dict]:
