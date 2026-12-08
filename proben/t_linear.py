@@ -34,7 +34,7 @@ VORRAT = {"haupt": [("h1", 1800), ("h2", 600), ("h3", 1200), ("h4", 900)],
           "doku": [("d1", 2400), ("d2", 3000), ("d3", 2700), ("d4", 1800), ("d5", 1800), ("d6", 1800)]}
 
 
-def ersatz_fill(now=None, resume_first=False) -> int:
+def ersatz_fill(now=None, resume_first=False, **_) -> int:
     """Stellvertreter: plant für den aktiven Sender die nächsten Videos aus seinem Vorrat (je höchstens einmal)."""
     sid = sd.aktiv_id()
     schon = {r["video_id"] for r in db.rows("SELECT video_id FROM program_schedule")}

@@ -25,7 +25,7 @@ FOLGE_MIN_S = 20 * 60            # kürzer: Ausschnitt, Trailer, Clip (Sitcoms w
 FOLGE_MAX_S = 100 * 60
 SERIE_MIN_FOLGEN = 3
 STAFFEL_MAX_S = 24 * 3600        # Staffel-Video: eine ganze Staffel in einem Video (länger als FOLGE_MAX_S)
-KASSETTE_MIN_FOLGEN = 2
+KASSETTE_MIN_FOLGEN = 5          # kleinere Staffeln (Bruchstücke) kommen nicht als Kassette ins Regal
 # Videothek-Regal: nur Spielserien – keine Shows, Dokus, Reportagen (auf den Sendern laufen sie trotzdem weiter)
 KEINE_SPIELSERIE = re.compile(
     r"(?i)\bshow\b|stand.?up|\broast|wrestling|robot wars|wipeout|takeshi|silent library|funny videos|prank|\bquiz|"
@@ -596,7 +596,7 @@ def titel(f: dict) -> str:
 # --------------------------------------------------------------------------- Kassetten im Regal
 
 def kassetten() -> list[dict]:
-    """Jede Staffel (mindestens zwei Folgen) als eine VHS-Kassette – Folgen in Reihenfolge."""
+    """Jede Staffel (mindestens fünf Folgen) als eine VHS-Kassette – Folgen in Reihenfolge."""
     covers = {(r["schluessel"], r["staffel"]): r for r in db.rows("SELECT * FROM serien_cover WHERE datei IS NOT NULL")}
     out = []
     for k, s in alle().items():

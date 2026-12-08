@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from dataclasses import dataclass, field
 
 from . import db, history
@@ -236,7 +237,7 @@ def compute(spur: list | None = None) -> Profile:
         it.id: (min(3.0, max(0.05, it.base_weight * math.exp(LEARN_RATE * learned[it.id]))) if it.active else 0.0)
         for it in interests
     }
-    return Profile(
+    p = Profile(
         weights=weights, learned=learned,
         channel_score={c: math.tanh(s / 2) for c, s in chan.items()},
         completed=completed, views=len(views),
@@ -244,6 +245,21 @@ def compute(spur: list | None = None) -> Profile:
         format_score={f: math.tanh(x / 3) for f, x in fmt.items()},
         too_long=too_long, rewatched=rewatched,
     )
+    _ZULETZT.update(p=p, ts=time.monotonic())
+    return p
+
+
+# Das zuletzt berechnete Profil: Beim Umschalten soll die erste Sendung sofort stehen – das Profil wird danach im
+# Hintergrund frisch berechnet (es ändert sich zwischen zwei Sendungen kaum).
+_ZULETZT: dict = {"p": None, "ts": 0.0}
+ZULETZT_MAX_S = 1800
+
+
+def zuletzt() -> Profile:
+    p = _ZULETZT["p"]
+    if p is not None and time.monotonic() - _ZULETZT["ts"] < ZULETZT_MAX_S:
+        return p
+    return compute()
 
 
 def apply_channel_lifecycle(p: Profile) -> None:

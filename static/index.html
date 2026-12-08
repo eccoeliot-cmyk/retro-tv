@@ -590,6 +590,13 @@
   #einschalt-rauschen { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
     pointer-events: none; background: #000; }
   #einschalt-rauschen.an { display: block; }
+  /* Umschalten am modernen Fernseher (und in der normalen Ansicht): schwarz mit Hinweis in der Mitte */
+  #kanal-laden { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #000;
+    place-items: center; color: #e8edf3; font: 500 clamp(13px, 1.7cqw, 26px)/1.3 system-ui, sans-serif; letter-spacing: .04em; }
+  #kanal-laden.an { display: grid; }
+  #kanal-laden i { font-style: normal; animation: suchpunkt 1.2s steps(1) infinite; }
+  #kanal-laden i:nth-child(2) { animation-delay: .4s; }
+  #kanal-laden i:nth-child(3) { animation-delay: .8s; }
   /* Testbild (Farbbalken), wenn nach dem Einschalten kein Bild kommt */
   #testbild { display: none; position: absolute; inset: 0; z-index: 5; pointer-events: none; align-items: center; justify-content: center;
     background: linear-gradient(90deg, #bfbfbf 0 14.3%, #bfbf00 0 28.6%, #00bfbf 0 42.9%, #00bf00 0 57.1%, #bf00bf 0 71.4%, #bf0000 0 85.7%, #0000bf 0); }
@@ -670,6 +677,7 @@
       <div id="player"></div>
       <canvas id="antenne-rauschen" width="240" height="180"></canvas>
       <canvas id="einschalt-rauschen" width="200" height="150" aria-hidden="true"></canvas>
+      <div id="kanal-laden" aria-live="polite"><span>Kanal wird geladen<i>.</i><i>.</i><i>.</i></span></div>
       <div id="testbild" aria-live="polite"><div class="tb-tafel"><b id="tb-titel"></b><span id="tb-zeile"></span></div></div>
       <div class="osd-suche" id="osd-suche" aria-live="polite">PROGRAMM WIRD GESUCHT<i>.</i><i>.</i><i>.</i></div>
       <div class="osd" id="osd" aria-live="polite"><div class="osd-text"></div><div class="osd-balken"></div></div>
@@ -1147,17 +1155,33 @@ function renderSender(liste) {
     `${s.taste ? `<kbd>${esc(s.taste)}</kbd>` : ""}${esc(s.name)}</button>`).join("");
   tvEinpassen();                                       // Senderleiste kann umbrechen und den Fernseher verschieben
 }
+// Übergang beim Senderwechsel, bis die neue Sendung läuft: am Retro-Fernseher Schnee mit Rauschen, sonst schwarz mit
+// „Kanal wird geladen …“. Die alte Sendung wird solange nur stumm geschaltet (Pausieren zählte als Pause).
+const UMS = { stumm: false, timer: null };
+function umschaltStart() {
+  if (!powered) return;
+  try { if (player?.isMuted && !player.isMuted()) { player.mute(); UMS.stumm = true; } } catch (e) {}
+  if (mitBand()) { rauschenStart(false); RAUSCH.kurz = true; }
+  else $("kanal-laden").classList.add("an");
+  clearTimeout(UMS.timer); UMS.timer = setTimeout(rauschenEnde, 20000);     // kommt kein Bild: nicht ewig stehen lassen
+}
+function umschaltEnde() {
+  clearTimeout(UMS.timer);
+  $("kanal-laden").classList.remove("an");
+  if (UMS.stumm) { UMS.stumm = false; try { player?.unMute(); } catch (e) {} }
+}
 async function umschalten(id) {
   const alt = (program.sender || []).find((s) => s.aktiv);
   if (!id || alt?.id === id) return;
+  umschaltStart();
   if (powered && program.current) logEvent("umschalten", { position: pos(), duration: dur(), payload: { von: alt?.id, nach: id } });
   try {
     program = await api("/api/sender", { id, position: powered && program.current ? pos() : null, linear: LIN.an });
     renderProgram();
     const neu = program.sender.find((s) => s.aktiv);
     osd(`P${neu.taste || ""} ${neu.name.toUpperCase()}`);
-    if (powered && playerReady) playCurrent();
-  } catch (e) { toast(e.message); }
+    if (powered && playerReady && program.current && loadedId !== program.current.id) playCurrent(); else rauschenEnde();
+  } catch (e) { rauschenEnde(); toast(e.message); }
 }
 $("senderbar").addEventListener("click", (e) => { const b = e.target.closest("[data-sender]"); if (b) umschalten(b.dataset.sender); });
 document.addEventListener("keydown", (e) => {
@@ -2596,11 +2620,11 @@ function loadIframeApi() {
 // Einschalt-Rauschen: voller Schnee mit Rauschton, solange das Programm zusammengestellt wird und das erste
 // Video lädt. Läuft die Sendung, verschwinden Bild- und Tonrauschen allmählich (Ton im Browser erzeugt).
 const RAUSCH = { an: false, raf: null, ctx: null, gain: null, quelle: null, letztes: 0, blende: null };
-function rauschenStart() {
+function rauschenStart(mitText = true) {
   const cv = $("einschalt-rauschen");
-  RAUSCH.an = true;
+  RAUSCH.an = true; RAUSCH.kurz = false;
   testbild(null);
-  $("osd-suche").classList.add("an");
+  $("osd-suche").classList.toggle("an", mitText);
   clearTimeout(TB.timer); TB.timer = setTimeout(testbildPruefen, 20000);
   RAUSCH.blende?.cancel();
   cv.classList.add("an");
@@ -2652,19 +2676,21 @@ function testbildPruefen() {
 }
 function rauschenEnde() {
   testbild(null);
+  umschaltEnde();
   $("osd-suche").classList.remove("an");
   if (!RAUSCH.an) return;
   RAUSCH.an = false;
   const cv = $("einschalt-rauschen");
-  RAUSCH.blende = cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2500, easing: "ease-in", fill: "forwards" });
-  rauschenTonAus(2.5);
+  const ms = RAUSCH.kurz ? 150 : 2500;       // beim Umschalten (Zappen) ist der Schnee sofort weg, beim Einschalten langsam
+  RAUSCH.blende = cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "ease-in", fill: "forwards" });
+  rauschenTonAus(ms / 1000);
   const blende = RAUSCH.blende;
   const aufraeumen = () => {
     if (RAUSCH.an || RAUSCH.blende !== blende) return;
     cancelAnimationFrame(RAUSCH.raf); cv.classList.remove("an"); blende.cancel(); RAUSCH.blende = null;
   };
   blende.onfinish = aufraeumen;
-  setTimeout(aufraeumen, 2700);              // falls der Tab im Hintergrund liegt und die Animation steht
+  setTimeout(aufraeumen, ms + 200);              // falls der Tab im Hintergrund liegt und die Animation steht
 }
 function rauschenBild(t) {
   RAUSCH.raf = requestAnimationFrame(rauschenBild);
@@ -2828,7 +2854,7 @@ const YT_ERRORS = { 2: "ungültige Video-ID", 5: "Player-Fehler", 100: "Video ni
 function onError(ev) {
   logEvent("error", { payload: { code: ev.data, text: YT_ERRORS[ev.data] || "unbekannt" } });
   osd("BILDSTÖRUNG");                     // Grund steht im Verlauf, nicht im Bild
-  setTimeout(() => advance("ausgefallen", { error_code: ev.data }), 1200);
+  advance("ausgefallen", { error_code: ev.data });   // sofort weiter; der Server schließt das Video künftig aus
 }
 
 // ------------------------------------------------------------------ Fernbedienung

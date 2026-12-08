@@ -18,7 +18,7 @@ from . import analysis, db, favorites, schedule, sehverzeichnis, sendeplaetze, s
 from . import sender as sd
 from .catalog import Interest, load_interests, mark_unplayable, title_tokens
 from .config import load_config
-from .profile import Profile, apply_channel_lifecycle, compute
+from .profile import Profile, apply_channel_lifecycle, compute, zuletzt
 
 WIEDERHOLUNG_MAX = 40         # erst wenn alles schon lief: so viele der am längsten nicht gezeigten kommen wieder
 CONTEXT_HOURS = 6             # Rückblick für Sättigung und Abwechslung
@@ -495,8 +495,10 @@ def _planned_end(now: datetime) -> tuple[datetime, int]:
 
 
 @_seriell
-def fill(now: datetime | None = None, resume_first: bool = False, lang_zuerst: bool = False) -> int:
+def fill(now: datetime | None = None, resume_first: bool = False, lang_zuerst: bool = False,
+         schnell: bool = False) -> int:
     """Plant bis zum Horizont (Standard 120 Minuten) voraus. Gibt die Zahl neuer Sendungen zurück.
+    `schnell` (beim Umschalten): nur die erste Sendung, mit dem zuletzt berechneten Profil – der Rest folgt im Hintergrund.
     `lang_zuerst` (nach dem Überspringen): die erste neue Sendung möglichst nicht unter LANG_S – keine Kurzvideos –,
     sofern bis zum nächsten festen Platz so viel Zeit ist."""
     now = now or db.now()
@@ -504,8 +506,11 @@ def fill(now: datetime | None = None, resume_first: bool = False, lang_zuerst: b
     horizon = now + timedelta(minutes=int(cfg.get("plan_horizon_min", 120)))
     prof = sd.aktiv()
     share = float(prof["entdeckung"]) if "entdeckung" in prof else float(cfg.get("discovery_share", 0.2))
-    profile = compute()
-    apply_channel_lifecycle(profile)
+    if schnell:
+        profile = zuletzt()
+    else:
+        profile = compute()
+        apply_channel_lifecycle(profile)
     interests = {it.id: it for it in load_interests(active_only=False)}
 
     end, n_planned = _planned_end(now)
@@ -522,7 +527,7 @@ def fill(now: datetime | None = None, resume_first: bool = False, lang_zuerst: b
         plaetze = []
     added = 0
     with db.tx() as conn:
-        while end < horizon and n_planned + added < MAX_PLANNED:
+        while end < horizon and n_planned + added < MAX_PLANNED and not (schnell and added):
             if prof.get("nur") in ("filme", "serien"):        # reiner Film- oder Seriensender
                 w = _wunsch(prof, end, conn)
                 if w and end >= w["beginn"] - serien.WUNSCH_SERIENSENDER_VOR:
@@ -883,13 +888,37 @@ def umschalten(sender_id: str, position: float | None = None, linear: bool = Tru
         _parken(conn, alt, now, position)
     weiter = _einsteigen(sender_id, now, linear)
     if not weiter:
-        fill()
-    _verify_upcoming()
+        fill(schnell=True)                   # nur die erste Sendung – sie soll sofort laufen
     _promote_next()
     if not weiter and linear:
         _einstieg_versetzen(now)
-    fill()
+    nachplanen_spaeter()
     return neu
+
+
+# Nach dem Umschalten: Verfügbarkeitsprüfung, frisches Interessenprofil und der Rest des Programms erst, wenn die
+# neue Sendung schon läuft. Wer schnell durchzappt, löst das nur einmal aus (nach der letzten Taste).
+NACHPLANEN_NACH_S = 4.0
+_nachplanen = {"timer": None}
+
+
+def nachplanen_spaeter(nach_s: float | None = None) -> None:
+    alt = _nachplanen["timer"]
+    if alt:
+        alt.cancel()
+    t = threading.Timer(NACHPLANEN_NACH_S if nach_s is None else nach_s, nachplanen)
+    t.daemon = True
+    _nachplanen["timer"] = t
+    t.start()
+
+
+@_seriell
+def nachplanen() -> None:
+    for schritt in (_verify_upcoming, _promote_next, fill):
+        try:
+            schritt()
+        except Exception as e:               # im Hintergrund: nie den Server stören; ohne Netz trotzdem weiterplanen
+            print(f"Nachplanen ({schritt.__name__}): {type(e).__name__}: {e}")
 
 
 @_seriell

@@ -390,7 +390,12 @@ try:
            all(folgen.get(f"pk_kk_{i}", {}).get("schluessel") == "kultkiste" for i in range(1, 4)))
     pruefe("Kanal als fertig vermerkt", db.one("SELECT fertig FROM serien_kanaele WHERE channel_id='UCprobekanal'")["fertig"])
     pruefe("Meldung nennt die neuen Folgen", meldung and "8 neue Folgen" in meldung)
-    pruefe("Staffel 2 von Probewache wird eine Kassette",
+    pruefe("Staffel 2 von Probewache (nur 4 Folgen) wird keine Kassette",
+           not any(k["id"] == "serie:probewache:2" for k in serien.kassetten()))
+    with db.tx() as c:                                   # eine fünfte Folge dazu → jetzt eine Kassette
+        folge_einfuegen(c, "pk_5", "Probewache Staffel 2 Folge 5 | Ganze Folge Deutsch", 45 * 60)
+    serien.katalog_auffrischen(erzwingen=True)
+    pruefe("mit 5 Folgen wird Staffel 2 eine Kassette",
            any(k["id"] == "serie:probewache:2" for k in serien.kassetten()))
 
     print("9e. Ganze Staffel in einem Video")
