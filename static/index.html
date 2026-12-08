@@ -590,9 +590,12 @@
   #einschalt-rauschen { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4;
     pointer-events: none; background: #000; }
   #einschalt-rauschen.an { display: block; }
-  /* Umschalten am modernen Fernseher (und in der normalen Ansicht): schwarz mit Hinweis in der Mitte */
-  #kanal-laden { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #000;
+  /* Umschalten am modernen Fernseher (und in der normalen Ansicht): Hinweis mitten über dem Bild – die alte Sendung
+     läuft darunter weiter, bis die neue da ist */
+  #kanal-laden { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none;
     place-items: center; color: #e8edf3; font: 500 clamp(13px, 1.7cqw, 26px)/1.3 system-ui, sans-serif; letter-spacing: .04em; }
+  #kanal-laden span { background: rgba(10,12,16,.72); padding: .55em 1.2em; border-radius: .5em;
+    box-shadow: 0 .2em 1em rgba(0,0,0,.45); backdrop-filter: blur(4px); }
   #kanal-laden.an { display: grid; }
   #kanal-laden i { font-style: normal; animation: suchpunkt 1.2s steps(1) infinite; }
   #kanal-laden i:nth-child(2) { animation-delay: .4s; }
@@ -609,9 +612,9 @@
     font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a; letter-spacing: .06em;
     text-shadow: 0 0 .35cqw rgba(80,255,100,.75), .12cqw .12cqw 0 #000; }
   .osd.an { display: block; }
-  /* beim Einschalten, solange Schnee zu sehen ist: oben mittig, wie die Sendersuche alter Geräte */
-  .osd-suche { display: none; position: absolute; top: 7%; left: 0; right: 0; z-index: 6; pointer-events: none;
-    text-align: center; font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a;
+  /* beim Einschalten, solange Schnee zu sehen ist: unten links, wie die Sendersuche alter Geräte */
+  .osd-suche { display: none; position: absolute; bottom: 7%; left: 5%; z-index: 6; pointer-events: none;
+    text-align: left; font: 700 2.1cqw/1.25 "Lucida Console", "Courier New", monospace; color: #6dff7a;
     letter-spacing: .06em; text-shadow: 0 0 .35cqw rgba(80,255,100,.75), .12cqw .12cqw 0 #000; }
   .osd-suche.an { display: block; }
   .osd-suche i { font-style: normal; animation: suchpunkt 1.2s steps(1) infinite; }
@@ -1155,14 +1158,19 @@ function renderSender(liste) {
     `${s.taste ? `<kbd>${esc(s.taste)}</kbd>` : ""}${esc(s.name)}</button>`).join("");
   tvEinpassen();                                       // Senderleiste kann umbrechen und den Fernseher verschieben
 }
-// Übergang beim Senderwechsel, bis die neue Sendung läuft: am Retro-Fernseher Schnee mit Rauschen, sonst schwarz mit
-// „Kanal wird geladen …“. Die alte Sendung wird solange nur stumm geschaltet (Pausieren zählte als Pause).
+// Übergang beim Senderwechsel, bis die neue Sendung läuft: am Retro-Fernseher blendet Schnee mit Rauschen über (die
+// alte Sendung ist darunter stumm – Pausieren zählte als Pause); sonst läuft die alte Sendung weiter, darüber
+// „Kanal wird geladen …“.
 const UMS = { stumm: false, timer: null };
 function umschaltStart() {
   if (!powered) return;
-  try { if (player?.isMuted && !player.isMuted()) { player.mute(); UMS.stumm = true; } } catch (e) {}
-  if (mitBand()) { rauschenStart(false); RAUSCH.kurz = true; }
-  else $("kanal-laden").classList.add("an");
+  if (mitBand()) {
+    try { if (player?.isMuted && !player.isMuted()) { player.mute(); UMS.stumm = true; } } catch (e) {}
+    const schonSchnee = RAUSCH.an;
+    rauschenStart(false); RAUSCH.kurz = true;
+    if (!schonSchnee)                      // überblenden statt hart einschalten
+      RAUSCH.blende = $("einschalt-rauschen").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+  } else $("kanal-laden").classList.add("an");
   clearTimeout(UMS.timer); UMS.timer = setTimeout(rauschenEnde, 20000);     // kommt kein Bild: nicht ewig stehen lassen
 }
 function umschaltEnde() {
@@ -2681,7 +2689,7 @@ function rauschenEnde() {
   if (!RAUSCH.an) return;
   RAUSCH.an = false;
   const cv = $("einschalt-rauschen");
-  const ms = RAUSCH.kurz ? 150 : 2500;       // beim Umschalten (Zappen) ist der Schnee sofort weg, beim Einschalten langsam
+  const ms = RAUSCH.kurz ? 300 : 2500;       // beim Umschalten (Zappen) ist der Schnee sofort weg, beim Einschalten langsam
   RAUSCH.blende = cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "ease-in", fill: "forwards" });
   rauschenTonAus(ms / 1000);
   const blende = RAUSCH.blende;
