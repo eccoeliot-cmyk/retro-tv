@@ -279,6 +279,12 @@ class Handler(BaseHTTPRequestHandler):
                     kassetten = []
                 return self.send_json({"filme": videothek.regal() + kassetten, "stand": videothek.stand(),
                                        "wuensche": videothek.wuensche()})
+            if url.path == "/api/videothek/zufall":    # Taste ZUFALL: guter, noch nicht gesehener Film
+                from tv import videothek
+                f = videothek.zufall()
+                if not f:
+                    return self.send_json({"error": "Gerade kein passender Film im Regal (ab 6,5, noch nicht gesehen)."}, 404)
+                return self.send_json(f)
             if url.path == "/api/videothek/cover":
                 from tv import serien, videothek
                 kid = qs.get("id", "")
@@ -374,7 +380,8 @@ class Handler(BaseHTTPRequestHandler):
                 planner.start_session()
                 return self.send_json(planner.program_view())
             if url.path == "/api/program/advance":
-                planner.advance(str(body.get("outcome", "")), body.get("position"), body.get("error_code"))
+                planner.advance(str(body.get("outcome", "")), body.get("position"), body.get("error_code"),
+                                linear=body.get("linear") is True, retro=body.get("retro") is True)
                 return self.send_json(planner.program_view())
             if url.path == "/api/programm/neu":          # Taste PROGRAMM
                 ergebnis = planner.programm_neu()
@@ -451,12 +458,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"liste": gespeichert.liste()})
             if url.path == "/api/videothek/abspielen":
                 planner.KASSETTE_HINWEIS["text"] = None
-                planner.videothek_abspielen(str(body.get("id", "")), bool(body.get("vorspann", True)))
+                planner.videothek_abspielen(str(body.get("id", "")), bool(body.get("vorspann", True)),
+                                            str(body["ab"]) if body.get("ab") else None)
                 return self.send_json({**planner.program_view(), "hinweis": planner.KASSETTE_HINWEIS["text"]})
             if url.path == "/api/program/skip_planned":
                 row = planner.skip_planned(int(body.get("id", 0)))
                 if not row:
                     return self.send_json({"error": "Diese Sendung ist nicht mehr in der Vorschau."}, 400)
+                if row["kind"] in planner.VIDEOTHEK_ARTEN:     # selbst gewählt: Streichen ist kein „kein Interesse“
+                    return self.send_json(planner.program_view())
                 with db.tx() as conn:
                     conn.execute("INSERT INTO events (ts, session_id, video_id, type, payload) VALUES (?,?,?,?,?)",
                                  (db.now_iso(), body.get("session_id"), row["video_id"], "skip_vorschau",

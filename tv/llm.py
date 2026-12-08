@@ -292,7 +292,7 @@ def _extract_json(text: str) -> dict | None:
                 depth -= 1
                 if depth == 0:
                     try:
-                        out = json.loads(text[start:i + 1])
+                        out = json.loads(text[start:i + 1], strict=False)   # Zeilenumbrüche im Text erlaubt
                         return out if isinstance(out, dict) else None
                     except ValueError:
                         break

@@ -80,7 +80,7 @@ try:
     pruefe("Comedy: Gespräch über Satire ist keine Comedy, Bühnenauftritt über Politik schon",
            not sd.passt({"format": "doku", "duration_s": 2600, "topics": ["comedy", "gespraeche", "weltpolitik"]}, jetzt, co)
            and sd.passt({"format": "reportage", "duration_s": 1800, "topics": ["ukraine", "comedy"]}, jetzt, co))
-    pruefe("Themenbedarf für die Suche", sd.themen_bedarf() == {"true_crime", "comedy", "musik", "musik_talente", "gespraeche"})
+    pruefe("Themenbedarf für die Suche", sd.themen_bedarf() == {"true_crime", "comedy", "musikclips", "musik", "gespraeche"})
     from tv import fetcher as fm, youtube as ytm
     gesucht = []
     fx = fm.Fetcher()
@@ -94,7 +94,11 @@ try:
     try:
         ytm.quota_used = lambda endpoint=None: 3000 if endpoint == "search" else 4000   # Suchbudget verbraucht
         fx._themen_nachschub()
-        ytm.quota_used = lambda endpoint=None: 3600 if endpoint == "search" else 4600   # auch die Reserve verbraucht
+        ytm.quota_used = lambda endpoint=None: 3600 if endpoint == "search" else 4600   # Suchbudget samt Reserve weg …
+        with db.tx() as c0:                   # … und die eigene Reserve der Themensender (6 Suchen) auch
+            for i in range(6):
+                c0.execute("INSERT INTO search_runs (ts, path, interest_id, query, results, new_videos, units) "
+                           "VALUES (?,?,?,?,0,0,101)", (db.now_iso(), "interesse", knapp[0], f"probe{i}"))
         fx._themen_nachschub()
     finally:
         ytm.quota_used = echt_qu
@@ -180,9 +184,9 @@ try:
     planner.umschalten("haupt", linear=True)
     pruefe("LINEAR an: in der Zwischenzeit gelaufen – verpasst",
            c.execute("SELECT status FROM program_schedule WHERE id=?", (L,)).fetchone()["status"] == "verpasst")
-    neu_sender = "musik"
-    with db.tx() as c3:                       # Musik hat in dieser Probe nichts Geparktes: frisch einschalten
-        c3.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geparkt' AND sender='musik'")
+    neu_sender = "comedy"
+    with db.tx() as c3:                       # Comedy hat in dieser Probe nichts Geparktes: frisch einschalten
+        c3.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geparkt' AND sender='comedy'")
     planner.umschalten(neu_sender, position=10, linear=False)
     r = c.execute("SELECT start_s, kind FROM program_schedule WHERE status='laeuft'").fetchone()
     pruefe(f"LINEAR aus: neuer Sender ({neu_sender}) beginnt von vorn", r and not r["start_s"])

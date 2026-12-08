@@ -157,6 +157,10 @@ def passt(v: dict, now: datetime, p: dict | None = None) -> bool:
     # (Interview, Podcast) ist keine Comedy, auch wenn „Satire“ im Titel steht
     if p.get("ohne_themen") and set(v.get("topics") or []) & set(p["ohne_themen"]):
         return False
+    if p.get("nur_clips"):                  # Musik-Sender: nur Musikclips, keine Konzerte, Dokus, Gespräche
+        from . import musik
+        if not musik.ist_clip(v):
+            return False
     if p.get("sendeschema", True) and not p.get("nur_formate"):
         return True
     nur = p.get("nur_formate")

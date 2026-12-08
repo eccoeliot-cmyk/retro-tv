@@ -185,6 +185,7 @@ MIGRATIONS = [
     ("program_schedule", "ansage", "TEXT"),      # Ansagetext (Modell); leer = Vorlage
     ("program_schedule", "virt_ab", "TEXT"),     # geparkter Sender: wann diese Sendung linear beginnt (Weltzeit)
     ("program_schedule", "halt_s", "REAL"),      # geparkter Sender: Stelle beim Wegschalten (Taste LINEAR aus)
+    ("program_schedule", "laenge_s", "REAL"),    # Lückenfüller (90er-Werbung): nur so lange ab start_s, dann Abbruch
 ]
 
 _lock = threading.RLock()
@@ -196,6 +197,12 @@ SENDER_INTERESSEN = [
      "queries": ["ganzes Konzert live", "Rockpalast Konzert", "Unplugged Konzert", "Live Session Band",
                  "Tiny Desk Concert", "Philharmonie Konzert ganz"],
      "related": ["Musikdoku Band Geschichte", "Musikgeschichte Doku"]},
+    # Musik-Sender: Musikclips (Suchbegriffe nach deinem Geschmack ergänzt tv/musik.py)
+    {"id": "musikclips", "label": "Musikclips", "base_weight": 0.2,
+     "keywords": ["official video", "official music video", "offizielles video", "offizielles musikvideo", "musikvideo",
+                  "music video", "videoclip"],
+     "queries": ["Official Music Video", "Offizielles Musikvideo", "Musikvideo deutsch"],
+     "related": []},
 ]
 _initialized = False
 

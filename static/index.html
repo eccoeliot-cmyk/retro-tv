@@ -40,6 +40,10 @@
   .now { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; flex-wrap: wrap; }
   .now .title { font-size: 18px; font-weight: 600; }
   .now .meta { color: var(--muted); font-size: 13px; }
+  .now .link { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 2px; }
+  .now .link:empty { display: none; }
+  .now .link a { color: var(--muted); overflow-wrap: anywhere; }
+  .now .link button { padding: 1px 6px; font-size: 13px; line-height: 1.4; }
   .reason { display: inline-block; font-size: 12px; color: var(--accent); margin-bottom: 2px; }
   .reason.entdeckung { color: var(--disc); }
   .reason.nachrichten { color: var(--ok); }
@@ -78,6 +82,7 @@
   #fenster .regal-suche, #fenster .regal-sortierung, #fenster .genre-legende { position: static; transform: none;
     max-width: none; font-size: 17px; gap: 6px; padding: 4px 8px; border-width: 1px; border-radius: 6px; }
   #fenster .regal-suche input { width: 240px; padding: 3px 6px; font-size: 16px; border-width: 1px; border-radius: 4px; }
+  #fenster .regal-suche .zufall { padding: 2px 8px; border-width: 1px; border-radius: 4px; }
   #fenster .regal-sortierung button, #fenster .genre-legende button { padding: 2px 6px; border-width: 1px; border-radius: 4px; }
   #fenster .genre-legende { flex-basis: 100%; justify-content: flex-start; gap: 4px 12px; }
   #fenster .genre-legende .bestand { justify-content: flex-start; margin-top: 2px; padding-top: 4px; border-top-width: 1px; }
@@ -158,6 +163,33 @@
   .prog .t { font-variant-numeric: tabular-nums; color: var(--muted); }
   .prog .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .prog .m { color: var(--muted); font-size: 12px; }
+  /* Optionen: Schalter und Einstellungen in einem Menü (Taste OPTIONEN am Gerät, o) */
+  #optionen { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.6); place-items: center; }
+  #optionen.an { display: grid; }
+  #optionen .karte { width: min(460px, 94vw); max-height: 90vh; display: flex; flex-direction: column; background: #141416;
+    border: 2px solid #ffd36b; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.7); overflow: hidden; }
+  #optionen.bereich .karte { width: min(980px, 96vw); }
+  #optionen .kopf { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px 8px; border-bottom: 1px solid #3a3320;
+    font: 26px/1 "VT323", monospace; color: #ffd36b; letter-spacing: .08em; }
+  #optionen .hilfe { font: 15px/1.2 "VT323", monospace; color: #9c8a5a; letter-spacing: .03em; }
+  #opt-liste { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; }
+  #optionen.bereich #opt-liste { display: none; }
+  #opt-liste li { display: flex; align-items: center; gap: 10px; padding: 6px 16px; cursor: pointer;
+    font: 22px/1.1 "VT323", monospace; color: #f1e3b8; letter-spacing: .05em; }
+  #opt-liste li.trenn { height: 1px; padding: 0; margin: 5px 16px; background: #3a3320; cursor: default; }
+  #opt-liste li.wahl { background: #ffd36b; color: #141416; }
+  #opt-liste li .wert { margin-left: auto; min-width: 3.2em; text-align: center; padding: 1px 6px; border-radius: 4px;
+    border: 1px solid currentColor; font-size: 18px; }
+  #opt-liste li .wert.an { background: #3ccf5a; border-color: #3ccf5a; color: #0b0b0c; }
+  #opt-liste li .wert.pfeil { border: 0; }
+  #opt-bereich { display: none; overflow-y: auto; padding: 10px 14px 14px; }
+  #optionen.bereich #opt-bereich { display: block; }
+  #opt-bereich > .panel { margin: 0; }
+  .tools > .nur-menue { display: none; }
+  .folgen:empty { display: none; }
+  .folgen { display: flex; flex-wrap: wrap; gap: 4px; background: var(--panel2); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+  .folgen .kopf { width: 100%; font-size: 12px; color: var(--muted); }
+  .folgen button { min-width: 30px; }
   .directive { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; background: var(--panel2); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
   .empty { color: var(--muted); font-size: 13px; }
   .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; padding: 0 20px 20px; }
@@ -212,7 +244,7 @@
   .prog .skip-x { position: absolute; right: 0; top: 8px; padding: 1px 7px; font-size: 12px; opacity: 0; }
   .prog li:hover .skip-x, .prog .skip-x:focus { opacity: 1; }
   @media (hover: none) { .prog .skip-x { opacity: .7; } }
-  .senderbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+  .senderbar { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
   .senderbar button { font-size: 13px; padding: 5px 12px; }
   .senderbar button.on { background: var(--accent); color: #111; border-color: var(--accent); }
   .senderbar kbd { font: inherit; opacity: .55; margin-right: 4px; }
@@ -383,8 +415,8 @@
   .fb-karte h3 { margin: 0 0 12px; }
   .fb-qr svg { width: 230px; height: 230px; border-radius: 8px; }
   .fb-code { font: 700 46px/1.1 ui-monospace, Consolas, monospace; letter-spacing: .25em; margin: 10px 0 4px; color: var(--accent); }
-  .pt button[data-tv="linear"] em, .pt button[data-tv="programm"] em, .pt button[data-tv="freunde"] em, .pt button[data-tv="fix"] em { display: inline; }
-  .pt button[data-tv="linear"]::after, .pt button[data-tv="programm"]::after, .pt button[data-tv="freunde"]::after, .pt button[data-tv="fix"]::after { display: none; }
+  .pt button[data-tv="linear"] em, .pt button[data-tv="programm"] em, .pt button[data-tv="freunde"] em, .pt button[data-tv="fix"] em, .pt button[data-tv="optionen"] em { display: inline; }
+  .pt button[data-tv="linear"]::after, .pt button[data-tv="programm"]::after, .pt button[data-tv="freunde"]::after, .pt button[data-tv="fix"]::after, .pt button[data-tv="optionen"]::after { display: none; }
   .pt button:hover { border-color: #000; background: linear-gradient(#ececec, #bebebe 55%, #a6a6a6); }
   .pt button:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.45); }
   .pt button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -398,6 +430,31 @@
   .led.gelb.an { background: radial-gradient(circle at 35% 35%, #fff2c0, #ffc22a 45%, #a86f00);
     box-shadow: 0 0 .5cqw #ffc83b, 0 0 .15cqw #ffe080; }
   .tv-modus #power { background: radial-gradient(circle at center, #20242c, #050607); }
+  /* Retro aus: moderner Flachbildfernseher (static/fernseher_modern.jpg, gleiche Maße 1408 × 768). Rechts eine
+     Touch-Spalte statt Gerätetasten – dieselben Tasten untereinander als leuchtende Felder, darunter Handy und Timer. */
+  .tv-modus.modern .screen { left: 4.72%; top: .9%; width: 86.3%; height: 97%; border-radius: .25%; }
+  .tv-modus.modern .tv-glas, .tv-modus.modern .ls-vu, .tv-modus.modern .ls-abdeckung,
+  .tv-modus.modern .fb-erhalten-schild { display: none; }
+  .tv-modus.modern .tv-pult { left: 91.6%; top: 1.6%; width: 3.85%; height: 83.6%; grid-template-columns: 1fr; column-gap: 0; }
+  .tv-modus.modern .pt span { gap: .2cqw; }
+  .tv-modus.modern .pt button, .tv-modus.modern .fb-erhalten { width: 2.9cqw; height: 1.6cqw; border: 1px solid rgba(255,255,255,.16);
+    border-radius: .3cqw; background: rgba(255,255,255,.035); box-shadow: inset 0 0 .4cqw rgba(120,170,255,.06); }
+  .tv-modus.modern .pt button:hover, .tv-modus.modern .fb-erhalten:hover { border-color: rgba(255,255,255,.45);
+    background: rgba(140,180,255,.14); }
+  .tv-modus.modern .pt button:active, .tv-modus.modern .fb-erhalten:active { transform: scale(.94); background: rgba(140,180,255,.28); box-shadow: none; }
+  .tv-modus.modern .pt button::after { width: 1cqw; height: 1cqw; background: #eaf1fa;
+    filter: drop-shadow(0 0 .2cqw rgba(150,200,255,.55)); }
+  .tv-modus.modern .pt button em { color: #eaf1fa; text-shadow: 0 0 .2cqw rgba(150,200,255,.6); font-size: .5cqw; }
+  .tv-modus.modern .led { width: .35cqw; height: .35cqw; }
+  .tv-modus.modern .fb-erhalten { left: 91.8%; top: 86.4%; display: grid; place-items: center; }
+  .tv-modus.modern .fb-erhalten::after { content: "QR"; font: 700 .55cqw/1 Arial, sans-serif; color: #eaf1fa; letter-spacing: .05em;
+    text-shadow: 0 0 .2cqw rgba(150,200,255,.6); }
+  .tv-modus.modern .tv-timer { left: 91.6%; top: 90.2%; width: 3.85%; height: 8%; gap: .4cqw; }
+  .tv-modus.modern .tv-timer b { display: none; }
+  .tv-modus.modern .tv-timer .zeile { justify-content: center; width: 100%; }
+  .tv-modus.modern .tv-timer output { font-size: .6cqw; min-width: 2.6cqw; background: transparent; box-shadow: none; color: #eaf1fa; }
+  .tv-modus.modern .tv-timer output.aus { color: #9aa3ad; }
+  .tv-modus.modern .tv-timer input[type=range] { width: 88%; background: rgba(255,255,255,.15); box-shadow: none; }
   .tv-rahmen:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; display: grid; place-items: center; }
   /* Videothek: Band aus Gerät und Regalen. Nur in der Fernseher-Ansicht; sonst bleibt alles wie es ist. */
   .regale { display: none; }
@@ -463,6 +520,9 @@
   .regal-pfeil.rechts { right: 1cqw; }
   /* weiter hinten im Regal/Stapel: unter „Zurück“ zusätzlich direkt zum Fernseher */
   .regal-pfeil.fernseh { top: calc(50% + 6.2cqw); height: 3.8cqw; font-size: 1.7cqw; }
+  .vhs.markiert { outline: .3cqw solid #ffd36b; outline-offset: .1cqw; box-shadow: 0 0 1.2cqw rgba(255,211,107,.9); z-index: 4; }
+  .vhs-raster .vhs.markiert { outline-width: 3px; box-shadow: 0 0 12px rgba(255,211,107,.9); }
+  .regal-schild { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
   .regal-schild { position: absolute; left: 50%; top: 2%; transform: translateX(-50%); padding: .3cqw 1.2cqw;
     background: #1b1b1f; color: #ffd36b; border: .15cqw solid #ffd36b; border-radius: .3cqw; z-index: 2;
     font: 1.6cqw/1.2 "VT323", monospace; letter-spacing: .08em; white-space: nowrap; }
@@ -488,6 +548,9 @@
   .regal-suche input::placeholder { color: #7d6a3a; }
   .regal-suche input::-webkit-search-cancel-button { display: none; }
   .regal-suche .weg { min-width: 0; padding: 0 .3cqw; border: 0; background: transparent; color: #ffd36b; font: inherit; cursor: pointer; }
+  .regal-suche .zufall { padding: .1cqw .5cqw; border: .1cqw solid #c9a54c; border-radius: .2cqw; background: #2a2210; color: #ffd36b;
+    font: inherit; letter-spacing: .05em; cursor: pointer; }
+  .regal-suche .zufall:hover { border-color: #ffd36b; box-shadow: 0 0 .4cqw rgba(255,211,107,.5); }
   .regal-suche .treffer { color: #ffd36b; white-space: nowrap; }
   /* Einstellungen: Mini-KI (CPU / Grafikkarte / aus) */
   .ki-fach { margin: .5em 0; }
@@ -597,12 +660,11 @@
 
 <main>
   <div>
-    <div class="senderbar" id="senderbar" role="toolbar" aria-label="Sender"></div>
     <div class="tv-rahmen" id="tv-rahmen">
     <!-- Band: rechts das Gerät, links daran die VHS-Regale; die Videothek-Taste schiebt das Band nach rechts -->
     <div class="tv-band" id="tv-band">
     <div class="tv-geraet">
-    <img class="tv-bild" src="/static/fernseher.jpg" alt="" draggable="false">
+    <img class="tv-bild" id="tv-bild" src="/static/fernseher.jpg" alt="" draggable="false">
     <div class="screen">
       <div id="player"></div>
       <canvas id="antenne-rauschen" width="240" height="180"></canvas>
@@ -669,25 +731,21 @@
       <div class="pt"><span><button data-tv="skip" title="Überspringen" aria-label="Überspringen"><em>SKIP</em></button><i class="led leer"></i></span></div>
       <div class="pt"><span><button data-tv="merken" title="Kanal fest in den Pool aufnehmen" aria-label="Kanal fest in den Pool aufnehmen"><em>MERKEN</em></button><i class="led gelb" data-led="merken"></i></span></div>
       <div class="pt"><span><button data-tv="sperren" title="Kanal nie mehr senden" aria-label="Kanal nie mehr senden"><em>SPERREN</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="antenne" title="Antennenempfang (a)" aria-label="Antennenempfang (a)"><em>ANTENNE</em></button><i class="led gelb" data-led="antenne"></i></span></div>
-      <div class="pt"><span><button data-tv="roehre" title="Röhrenbild (r)" aria-label="Röhrenbild (r)"><em>RÖHRE</em></button><i class="led gelb" data-led="roehre"></i></span></div>
       <div class="pt"><span><button data-tv="vollbild" title="Vollbild (f)" aria-label="Vollbild (f)"><em>VOLLBILD</em></button><i class="led leer"></i></span></div>
       <div class="pt"><span><button data-tv="videothek" title="Zum VHS-Regal (v)" aria-label="Zum VHS-Regal (v)"><em>VIDEOTHEK</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="video" title="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer" aria-label="Vor dem Film: VHS-Vorspann mit FSK-Ansage und zwei Trailer"><em>VIDEO</em></button><i class="led gelb" data-led="video"></i></span></div>
       <div class="pt"><span><button data-tv="speichern" title="Laufende Sendung speichern (Link, Titel, Stelle) – später unter „Gespeichert“ wieder aufrufen" aria-label="Laufende Sendung speichern"><em>SPEICHERN</em></button><i class="led gruen" data-led="speichern"></i></span></div>
       <div class="pt"><span><button data-tv="laden" title="Zum Kassettenstapel: gespeicherte Sendung laden oder löschen (l)" aria-label="Gespeicherte Sendung laden"><em>LADEN</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="ki" title="KI (lokales Sprachmodell) zuschalten / abschalten – die LED leuchtet nur, wenn ein Modell erreichbar ist" aria-label="KI zuschalten / abschalten"><em>KI</em></button><i class="led gruen" data-led="ki"></i></span></div>
       <div class="pt"><span><button data-tv="tv" title="Zurück zur normalen Ansicht (t)" aria-label="Zurück zur normalen Ansicht (t)"><em>TV AUS</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="linear" title="Lineares Fernsehen: an = verlassene Sender laufen im Hintergrund weiter, man steigt mittendrin ein, und nach einer Pause geht es dort weiter, wo das Programm inzwischen ist; aus = zurück an der Stelle, an der man war, ein anderer Sender beginnt von vorn" aria-label="Lineares Fernsehen ein- oder ausschalten"><em>LINEAR</em></button><i class="led gruen" data-led="linear"></i></span></div>
-      <div class="pt"><span><button data-tv="programm" title="Programm komplett neu zusammenstellen – andere Sendungen, andere Filme, andere Serien (die laufende Sendung läuft zu Ende)" aria-label="Programm komplett neu zusammenstellen"><em>PROGRAMM</em></button><i class="led gelb" data-led="programm"></i></span></div>
+      <div class="pt"><span><button data-tv="optionen" title="Optionen: Antenne, Röhre, Video, KI, Linear, Fix, Programm und die Einstellungen (o)" aria-label="Optionen"><em>OPTIONEN</em></button><i class="led leer"></i></span></div>
       <div class="pt"><span><button data-tv="freunde" title="Freundschafts-Mix: erstellen, QR-Code zeigen, einen Mix von Freunden einfügen (m)" aria-label="Freundschafts-Mix"><em>FREUNDE</em></button><i class="led leer"></i></span></div>
-      <div class="pt"><span><button data-tv="fix" title="Freundes-Mix fixieren: an = auch schon Gesehenes läuft (der gemeinsame Moment geht vor); aus = statt Gesehenem mal etwas ganz anderes" aria-label="Freundes-Mix fixieren"><em>FIX</em></button><i class="led gelb" data-led="fix"></i></span></div>
     </div>
     </div>
     <div class="regale" id="regale"></div>
     <div class="kassetten" id="kassetten"></div>
     </div>
     </div>
+    <!-- Sender: unter dem Bild bzw. Fernseher -->
+    <div class="senderbar" id="senderbar" role="toolbar" aria-label="Sender"></div>
     <div class="now">
       <div style="flex:1;min-width:240px">
         <div class="eil" id="eil"></div>
@@ -695,6 +753,7 @@
         <span class="reason" id="now-reason"></span>
         <div class="title" id="now-title">Noch kein Programm</div>
         <div class="meta" id="now-meta"></div>
+        <div class="link" id="now-link"></div>
         <div class="summary" id="now-summary"></div>
         <div class="ansage" id="ansage"></div>
       </div>
@@ -732,6 +791,7 @@
       <button class="small" data-taste="programm" data-led="programm" title="Programm komplett neu zusammenstellen (die laufende Sendung läuft zu Ende)">PROGRAMM</button>
       <button class="small" data-taste="fb" title="Handy als Fernbedienung koppeln (QR-Code)">📱 Fernbedienung</button>
       <button class="small" data-taste="freunde" title="Freundschafts-Mix: ein paar Sendungen, die bei Freunden zur selben Zeit laufen (m)">👥 Freunde</button>
+      <button class="small" data-taste="optionen" title="Optionen: Schalter und Einstellungen in einem Menü (o)">⚙ Optionen</button>
     </div>
     <div id="why">
       <span>Was passt nicht?</span>
@@ -752,6 +812,7 @@
       <input id="regie" placeholder="Wunsch an die Regie, z. B. „Heute keine Politik“" maxlength="300">
     </form>
     <div id="directives"></div>
+    <div class="folgen" id="folgen"></div>
     <ul class="prog" id="prog"><li class="empty" style="display:block">Noch nicht eingeschaltet.</li></ul>
   </aside>
 </main>
@@ -798,7 +859,7 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
     <div class="s" id="machart" style="margin-top:10px"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel nur-menue" hidden>   <!-- Koppeln: Taste „Fernbedienung erhalten“ am Gerät bzw. „📱 Fernbedienung“ -->
     <h2>Fernbedienung (Handy) <button class="small" id="btn-fb-koppeln">Handy koppeln</button></h2>
     <p class="s" style="margin:0">Das Handy muss im selben WLAN sein. „Handy koppeln“ zeigt einen QR-Code und einen 4-stelligen Code:
       QR-Code mit der Handy-Kamera scannen.</p>
@@ -912,6 +973,11 @@ Raumfahrt Geschichte   ← ohne Vorsilbe = Stichwort"></textarea>
     <button id="btn-fb-zu">Schließen</button>
   </div>
 </div>
+<div id="optionen" role="dialog" aria-modal="true" aria-labelledby="opt-titel">
+  <div class="karte"><div class="kopf"><span id="opt-titel">OPTIONEN</span>
+    <span class="hilfe" id="opt-hilfe">▲▼ wählen · ▶ / Klick an–aus bzw. öffnen · ◀ / Esc / daneben = zu</span></div>
+    <ul id="opt-liste" role="menu"></ul><div id="opt-bereich"></div></div>
+</div>
 <div id="fenster" role="dialog" aria-modal="true" aria-labelledby="fenster-titel">
   <div class="rahmen"><div class="kopf"><span id="fenster-titel"></span><button class="small" id="fenster-zu" title="Schließen (Esc)">✕ Schließen</button></div>
     <div id="fenster-inhalt"></div></div>
@@ -984,6 +1050,15 @@ function rubrik(r) {
   else if (g === "Abwechslung") t = "";
   return [wh, t].filter(Boolean).join(" · ");
 }
+async function linkKopieren(btn) {
+  const url = btn.previousElementSibling?.href || "";
+  try { await navigator.clipboard.writeText(url); }
+  catch { const t = document.createElement("textarea"); t.value = url; document.body.appendChild(t); t.select();
+          document.execCommand("copy"); t.remove(); }
+  btn.textContent = "✓"; btn.title = "Kopiert";
+  setTimeout(() => { btn.textContent = "📋"; btn.title = "Link kopieren (wie Strg+C)"; }, 1500);
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("#btn-link-kopie"); if (b) linkKopieren(b); });
 function renderProgram() {
   const c = program.current;
   $("now-reason").textContent = c ? rubrik(c.reason) : "";
@@ -993,6 +1068,9 @@ function renderProgram() {
   $("now-meta").textContent = c ? [c.channel_title + (c.channel_kind ? ` (${KINDS[c.channel_kind] || c.channel_kind})` : ""),
     FORMAT[c.format] || c.format, fmtDur(c.duration_s), ...c.topic_labels, c.clickbait >= 0.6 ? "reißerisch" : ""]
     .filter(Boolean).join(" · ") : "";
+  const url = c?.video_id ? `https://www.youtube.com/watch?v=${encodeURIComponent(c.video_id)}` : "";
+  $("now-link").innerHTML = url ? `<a href="${url}" target="_blank" rel="noopener">${url}</a>` +
+    `<button class="small" id="btn-link-kopie" title="Link kopieren (wie Strg+C)">📋</button>` : "";
   $("now-summary").textContent = c?.summary || "";
   const nx = program.upcoming?.[0];
   $("ansage").textContent = nx?.ansage ? `🎙 ${nx.ansage_vorlage ? "Im Anschluss: " : ""}${nx.ansage}` : "";
@@ -1005,6 +1083,7 @@ function renderProgram() {
     `<button class="small" data-undir="${d.id}">aufheben</button></div>`).join("");
 
   renderSender(program.sender);
+  renderFolgen(program.kassette);
   const items = [c, ...program.upcoming].filter(Boolean);
   $("prog").innerHTML = items.length ? items.map((it, i) =>
     `<li class="${i === 0 && c ? "current" : ""}"><span class="t">${i === 0 && c ? "Jetzt" : fmtTime(it.start)}</span>` +
@@ -1088,6 +1167,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "r") return roehre(!document.body.classList.contains("roehre"));
   if (e.key === "a") return antenne(!ANT.an);
   if (e.key === "m") return freundeAuf();
+  if (e.key === "o") return optionenAuf();
   if (KS.seite > 0) {                                   // im Kassettenstapel: Pfeiltasten blättern, Esc zurück
     if (e.key === "Escape" || e.key === "l") return kassetten(false);
     if (e.key === "ArrowRight") return stapelSeite(KS.seite + 1);
@@ -1116,6 +1196,10 @@ function fbAusfuehren(t, befehl = {}) {
     if (powered) bauchbinde();
     return;
   }
+  if (OPT.auf && ["2", "4", "5", "6", "8", "zurueck", "optionen"].includes(t)) return optionenTaste(t);
+  if (t === "optionen") return optionenAuf();
+  if (FK.id && (t === "5" || t === "zurueck")) return t === "5" ? $("fk-abspielen").click() : filmkarteZu();
+  if (regalOffen() && "24568".includes(t) && t.length === 1) return regalSteuern(t);
   if (/^\d$/.test(t)) {
     const s = (program.sender || []).find((x) => x.taste === t);
     return s ? umschalten(s.id) : osd(`P${t} –`);
@@ -1153,9 +1237,14 @@ function fbAusfuehren(t, befehl = {}) {
 function fbZustand() {
   const aktiv = (program.sender || []).find((s) => s.aktiv);
   return { an: powered, titel: program.current ? kurz(program.current) : null, kanal: aktiv ? `P${aktiv.taste || ""} ${aktiv.name}` : null,
-    leds: (FB.leds || "").split(",").filter(Boolean), oldschool: document.body.classList.contains("tv-modus"),
-    meldung: FB.meldung && Date.now() - FB.meldung.ts < 60000 ? FB.meldung : null };
+    leds: (FB.leds || "").split(",").filter(Boolean), oldschool: document.body.classList.contains("tv-modus") && !document.body.classList.contains("modern"),
+    meldung: FB.meldung && Date.now() - FB.meldung.ts < 60000 ? FB.meldung : null,
+    seite: sessionId, bedient: FB.bedient || 0, regal: regalOffen() || !!FK.id || OPT.auf };
 }
+// Regal auf/zu, Filmkarte auf/zu: sofort ans Handy melden (Steuerkreuz bewegt dann die Markierung)
+function fbMelden() { try { api("/api/fernbedienung/zustand", fbZustand()).catch(() => {}); } catch (e) { /* Seite lädt noch */ } }
+// Mehrere Fernseher-Seiten offen: das Handy richtet sich nach der zuletzt bedienten (Ansicht, Display)
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { FB.bedient = Date.now(); }, true);
 async function fbSchleife() {
   try {
     const r = await api("/api/fernbedienung/warte", { nach: FB.nach, zustand: fbZustand() });
@@ -1242,7 +1331,7 @@ function tvEinpassen() {
   const r = $("tv-rahmen");
   if (document.fullscreenElement) return;
   const oben = r.getBoundingClientRect().top + scrollY;
-  const frei = Math.max(240, innerHeight - oben - 12);
+  const frei = Math.max(240, innerHeight - oben - 12 - ($("senderbar").offsetHeight + 10));   // Senderleiste darunter bleibt sichtbar
   if (document.body.classList.contains("tv-modus")) r.style.setProperty("--tv-max", `${Math.floor(frei * 1408 / 768)}px`);
   else r.style.setProperty("--bild-max", `${Math.floor(frei * 16 / 9)}px`);   // normale Ansicht: nur das Bild
 }
@@ -1290,6 +1379,19 @@ function roehre(an) {
   try { localStorage.setItem("roehre", an ? "1" : ""); } catch (e) {}
 }
 try { if (localStorage.getItem("roehre")) roehre(true); } catch (e) {}
+// Retro aus: moderner Flachbildfernseher (static/fernseher_modern.jpg) mit Touch-Spalte rechts – dieselben Tasten,
+// nur anders angeordnet; das gekoppelte Handy bekommt dann die moderne Fernbedienung. Merkt sich dieser Browser.
+// Regale und Kassettenstapel neben dem Gerät gibt es nur am Retro-Fernseher; sonst zeigt ein Fenster dasselbe
+const mitBand = () => document.body.classList.contains("tv-modus") && !document.body.classList.contains("modern");
+function retroSchalten(an, still) {
+  if (!still) { videothek(false); kassetten(false); }
+  document.body.classList.toggle("modern", !an);
+  $("tv-bild").src = an ? "/static/fernseher.jpg" : "/static/fernseher_modern.jpg";
+  try { localStorage.setItem("retro-aus", an ? "" : "1"); } catch (e) {}
+  requestAnimationFrame(() => { if (document.body.classList.contains("tv-modus")) tastenBeschriftungEinpassen(); });
+  if (!still) fbMelden();
+}
+try { if (localStorage.getItem("retro-aus")) retroSchalten(false, true); } catch (e) {}
 $("btn-roehre").onclick = () => roehre(!document.body.classList.contains("roehre"));
 
 // Antenne: schwacher Grundschnee, dazu in zufälligen Abständen (4–14 s) eine kurze Störung von 0,3–1,6 s –
@@ -1561,6 +1663,7 @@ function osd(text, wert = null, min = 0, max = 100, anzeige = null) {
 const EIN_AUS = (an) => (an ? "EIN" : "AUS");
 $("tv-rahmen").addEventListener("click", (e) => {
   const k = e.target.dataset?.tv;
+  if (k === "optionen") return optionenAuf();
   if (k) pultAktion(k);
 });
 function pultAktion(k) {
@@ -1585,6 +1688,7 @@ function pultAktion(k) {
   else if (k === "sperren") sperrenTaste();
   else if (k === "antenne") antenne(!ANT.an);
   else if (k === "roehre") roehre(!document.body.classList.contains("roehre"));
+  else if (k === "retro") retroSchalten(document.body.classList.contains("modern"));
   else if (k === "vollbild") vollbild();
   else if (k === "tv") fernseher(false);
   else if (k === "linear") linearSchalten(!LIN.an);
@@ -1608,7 +1712,7 @@ function osdTaste(k, kiZiel, warAn) {
     info: document.body.classList.contains("prog-zu") ? "INFO · PROGRAMM ZU" : "INFO · PROGRAMM AUF",
     up: c ? "DAUMEN HOCH" : null, down: c ? "DAUMEN RUNTER · GRUND?" : null, skip: c ? "WEITER ▶▶|" : null,
     merken: c ? "KANAL MERKEN" : null, sperren: c ? (SP.ts ? "KANAL SPERREN? NOCHMAL DRÜCKEN" : "KANAL GESPERRT") : null,
-    antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")),
+    antenne: "ANTENNE " + EIN_AUS(ANT.an), roehre: "RÖHRE " + EIN_AUS(document.body.classList.contains("roehre")), retro: "RETRO " + EIN_AUS(!document.body.classList.contains("modern")),
     vollbild: "VOLLBILD", videothek: "VIDEOTHEK", video: "VHS-VORSPANN " + EIN_AUS(VT.vorspann),
     ki: "KI " + EIN_AUS(kiZiel), speichern: c ? "SPEICHERN" : null, laden: "KASSETTEN",
     linear: "LINEAR " + EIN_AUS(LIN.an), programm: "NEUES PROGRAMM …", freunde: "FREUNDE",
@@ -1658,6 +1762,7 @@ $("ctrl2").addEventListener("click", (e) => {
   if (k === "timer") { timerWeiter(); return; }
   if (k === "fb") { fbKoppeln(); return; }
   if (k === "freunde") { freundeAuf(); return; }
+  if (k === "optionen") { optionenAuf(); return; }
   pultAktion(k);
 });
 function pultLeds() {
@@ -1873,7 +1978,9 @@ function suchFeld() {
   return `<div class="regal-suche"><label for="vt-suche">SUCHEN:</label>` +
     `<input id="vt-suche" type="search" value="${esc(VT.suche)}" placeholder="Titel, Regie, Schauspieler …" autocomplete="off" spellcheck="false" ` +
     `title="z. B. Hitchcock, Spielberg, Heinz Rühmann, Louis de Funès, Schimanski">` +
-    (VT.suche ? `<button class="weg" data-suche-weg aria-label="Suche löschen" title="Suche löschen">✕</button>` : "") + treffer + `</div>`;
+    (VT.suche ? `<button class="weg" data-suche-weg aria-label="Suche löschen" title="Suche löschen">✕</button>` : "") +
+    `<button class="zufall" data-zufall title="Zufälliger Spielfilm: Note ab 6,5, noch nicht gesehen, passend zu deinen Interessen">ZUFALL</button>` +
+    treffer + `</div>`;
 }
 // Legende anklicken: nur noch Regale mit diesem Genre; nochmal anklicken oder ALLE zeigt wieder alles
 function genreFiltern(g) {
@@ -1913,8 +2020,10 @@ function videoVorspann(an) {
 function regalSeite(n) {
   if (FE.art === "videothek") { if (n === 0) fensterZu(); return; }    // im Fenster: 0 = schließen, sonst nichts zu blättern
   const max = Math.max(1, Math.ceil(VT.filme.length / REGAL_PLAETZE));
+  const vorher = VT.seite;
   VT.seite = Math.max(0, Math.min(max, n));
   if (VT.seite) KS.seite = 0;
+  if (!vorher !== !VT.seite) fbMelden();
   $("tv-band").style.setProperty("--seite", VT.seite);
 }
 // Normale Ansicht: Videothek und Kassetten öffnen sich in einem Fenster (nur Cover bzw. Etiketten, ohne Regalbild)
@@ -1923,6 +2032,7 @@ function fensterAuf(art, titel) {
   FE.art = art;
   $("fenster-titel").textContent = titel;
   $("fenster").classList.add("an");
+  fbMelden();
 }
 function fensterZu() {
   if (!FE || !FE.art) return;
@@ -1930,6 +2040,7 @@ function fensterZu() {
   FE.art = null;
   $("fenster").classList.remove("an");
   $("fenster-inhalt").innerHTML = "";
+  fbMelden();
 }
 $("fenster-zu").onclick = fensterZu;
 
@@ -2072,7 +2183,7 @@ document.addEventListener("keydown", (e) => {
 }, true);
 async function videothek(an) {
   if (!an) { if (FE.art === "videothek") fensterZu(); if (VT.seite) regalSeite(0); return; }
-  const imFenster = !document.body.classList.contains("tv-modus");       // Regal mit Bild gibt es nur am Fernseher
+  const imFenster = !mitBand();       // Regal mit Bild gibt es nur am Retro-Fernseher
   if (KS.seite) { clearTimeout(KS.zurueck); menueZu(); KS.seite = 0; }
   fensterZu();
   if (imFenster) { $("regale").innerHTML = ""; fensterAuf("videothek", "VIDEOTHEK"); }
@@ -2101,6 +2212,68 @@ function fensterRegal() {
   }).join("");
   $("fenster-inhalt").innerHTML = `<div class="leiste">${suchFeld()}${sortierLeiste()}${genreLegende()}</div>` +
     (VT.filme.length ? `<div class="vhs-raster">${karten}</div>` : `<div class="fenster-leer regal-leer-text">${leerText()}</div>`);
+  markierungErneuern();
+}
+// Schild oben im Regal (im Fenster: Fenstertitel) zeigt den Film unter der Maus bzw. die Markierung der Fernbedienung
+function schildText(id) {
+  const f = id && VT.alle.find((x) => x.id === id);
+  if (!f) return "VIDEOTHEK";
+  return f.titel + (f.folgen ? ` (${f.folgen} Folgen)` : f.staffelvideo ? " (ganze Staffel)" : "");
+}
+function schildZeigen(el) {
+  const id = el?.dataset?.film || VT.markiert;
+  if (FE.art === "videothek") return void ($("fenster-titel").textContent = schildText(id));
+  for (const sch of $("regale").querySelectorAll(".regal-schild")) sch.textContent = "VIDEOTHEK";
+  const ziel = (el || $("regale").querySelector(".vhs.markiert"))?.closest(".regal")?.querySelector(".regal-schild");
+  if (ziel) ziel.textContent = schildText(id);
+}
+for (const box of [$("regale"), $("fenster-inhalt")]) {
+  box.addEventListener("mouseover", (e) => { const v = e.target.closest?.("[data-film]"); if (v && (box.id === "regale" || FE.art === "videothek")) schildZeigen(v); });
+  box.addEventListener("mouseout", (e) => { if (e.target.closest?.("[data-film]") && (box.id === "regale" || FE.art === "videothek")) schildZeigen(null); });
+}
+// Fernbedienung im Regal: 2/4/6/8 bewegen die Markierung (hoch, links, rechts, runter), 5 wählt aus
+const REGAL_RICHTUNG = { 2: [0, -1], 8: [0, 1], 4: [-1, 0], 6: [1, 0] };
+const regalOffen = () => FE.art === "videothek" || VT.seite > 0;
+function regalKnoepfe() {
+  return [...(FE.art === "videothek" ? $("fenster-inhalt") : $("regale")).querySelectorAll("[data-film]")];
+}
+function markieren(el) {
+  for (const x of document.querySelectorAll(".vhs.markiert")) x.classList.remove("markiert");
+  VT.markiert = el ? el.dataset.film : null;
+  if (!el) return schildZeigen(null);
+  el.classList.add("markiert");
+  if (FE.art === "videothek") el.scrollIntoView({ block: "nearest" });
+  else {
+    const r = [...$("regale").children].indexOf(el.closest(".regal"));
+    if (r >= 0 && r + 1 !== VT.seite) regalSeite(r + 1);
+  }
+  schildZeigen(el);
+}
+function markierungErneuern() {
+  const el = VT.markiert && regalKnoepfe().find((k) => k.dataset.film === VT.markiert);
+  if (el) { el.classList.add("markiert"); schildZeigen(el); } else VT.markiert = null;
+}
+function regalSteuern(t) {
+  const knoepfe = regalKnoepfe();
+  if (!knoepfe.length) return osd("REGAL LEER");
+  const akt = knoepfe.find((k) => k.dataset.film === VT.markiert);
+  if (!akt) {                                             // erster Tastendruck: oben links im sichtbaren Regal
+    const regal = FE.art === "videothek" ? null : $("regale").children[Math.max(0, VT.seite - 1)];
+    return markieren(knoepfe.find((k) => !regal || regal.contains(k)) || knoepfe[0]);
+  }
+  if (t === "5") return akt.click();
+  const [dx, dy] = REGAL_RICHTUNG[t];
+  const a = akt.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, wert = Infinity;
+  for (const k of knoepfe) {
+    if (k === akt || (dy && FE.art !== "videothek" && k.closest(".regal") !== akt.closest(".regal"))) continue;
+    const b = k.getBoundingClientRect(), vx = b.left + b.width / 2 - ax, vy = b.top + b.height / 2 - ay;
+    const vor = dx ? vx * dx : vy * dy, quer = Math.abs(dx ? vy : vx);
+    if (vor <= 2 || (dx && quer > a.height / 2)) continue;   // links/rechts: im selben Brett bzw. derselben Reihe
+    const w = vor + quer * 3;
+    if (w < wert) { wert = w; best = k; }
+  }
+  if (best) markieren(best); else osd(dx ? (dx < 0 ? "◀ ENDE" : "ENDE ▶") : "ENDE");
 }
 function regaleBauen() {
   if (FE.art === "videothek") return fensterRegal();
@@ -2127,12 +2300,13 @@ function regaleBauen() {
     }
     const leer = !VT.filme.length ? `<div class="regal-leer">${leerText()}</div>` : "";
     html += `<div class="regal"><img src="/static/regal.jpg" alt="" draggable="false">` +
-      (r === 0 ? `<div class="regal-schild">VIDEOTHEK</div>` + suchFeld() + sortierLeiste() + genreLegende() : "") + faecher + leer +
+      `<div class="regal-schild">VIDEOTHEK</div>` + (r === 0 ? suchFeld() + sortierLeiste() : "") + genreLegende() + faecher + leer +
       (r < n - 1 ? `<button class="regal-pfeil links" data-regal="${r + 2}" aria-label="Weitere Filme">◀</button>` : "") +
       `<button class="regal-pfeil rechts" data-regal="${r}" aria-label="${r ? "Zurück" : "Zum Fernseher"}">${r ? "▶" : "📺"}</button>` +
       (r ? `<button class="regal-pfeil rechts fernseh" data-regal="0" aria-label="Zum Fernseher" title="Zum Fernseher">📺</button>` : "") + `</div>`;
   }
   $("regale").innerHTML = html;
+  markierungErneuern();
 }
 function genreLegende() {
   const da = new Set(VT.alle.map((f) => f.genre).filter((g) => GENRE_FARBE[g]));
@@ -2164,12 +2338,124 @@ function sortierLeiste() {
 }
 $("fenster-inhalt").addEventListener("click", (e) => { if (FE.art === "videothek") regalKlick(e); });
 $("regale").addEventListener("click", regalKlick);
+// ------------------------------------------------------------------ Optionen
+// Ein Menü statt vieler Gerätetasten: Schalter (an/aus) und die Einstellungsbereiche der Seite. Die Bereiche werden
+// für die Dauer der Anzeige ins Fenster verschoben (mitsamt ihren Knöpfen) und danach an ihren Platz zurückgelegt.
+const OPT = { auf: false, idx: 0, bereich: null, platz: null };
+const bereichVon = (sel) => () => document.querySelector(sel)?.closest("section");
+const OPTIONEN = [
+  { name: "Retro", an: () => !document.body.classList.contains("modern"), taste: "retro" },
+  { name: "Antennenempfang", an: () => ANT.an, taste: "antenne" },
+  { name: "Röhre", an: () => document.body.classList.contains("roehre"), taste: "roehre" },
+  { name: "Video (VHS-Vorspann)", an: () => VT.vorspann, taste: "video" },
+  { name: "KI", an: () => KI.an, taste: "ki", zusatz: () => (KI.an && !KI.bereit ? "kein Modell" : "") },
+  { name: "Linear", an: () => LIN.an, taste: "linear" },
+  { name: "Fix (Freundes-Mix)", an: () => FR_FIX, taste: "fix" },
+  { name: "Programm neu zusammenstellen", taste: "programm", aktion: true },
+  null,
+  { name: "Über dich", bereich: bereichVon("#selbst-saetze"), titel: "Was ich über dich zu wissen glaube" },
+  { name: "Notizzettel", bereich: bereichVon("#note") },
+  { name: "Interessen", bereich: bereichVon("#interests") },
+  { name: "Mein YouTube", bereich: bereichVon("#hist-text"), titel: "Mein YouTube-Verlauf" },
+  { name: "Archiv", bereich: bereichVon("#stats"), titel: "Beschaffung & Archiv" },
+  { name: "Kanäle", bereich: bereichVon("#channels") },
+  { name: "Gespeichert", bereich: bereichVon("#gs-liste") },
+  { name: "Gesendet", bereich: bereichVon("#history") },
+  { name: "API", bereich: bereichVon("#key"), titel: "API-Schlüssel und Einstellungen" },
+];
+// Diese Bereiche gibt es nur noch im Menü – unten auf der Seite stehen sie nicht mehr
+for (const o of OPTIONEN) o?.bereich?.()?.classList.add("nur-menue");
+const optWahl = () => OPTIONEN.map((o, i) => (o ? i : -1)).filter((i) => i >= 0);
+function optionenZeichnen() {
+  $("opt-liste").innerHTML = OPTIONEN.map((o, i) => {
+    if (!o) return `<li class="trenn" role="separator"></li>`;
+    const wert = o.bereich ? `<span class="wert pfeil">▶</span>` : o.aktion ? `<span class="wert pfeil">⟳</span>`
+      : `<span class="wert ${o.an() ? "an" : ""}">${o.an() ? "AN" : "AUS"}</span>`;
+    const zusatz = o.zusatz?.() ? ` <small>(${o.zusatz()})</small>` : "";
+    return `<li role="menuitem" data-opt="${i}" class="${i === OPT.idx ? "wahl" : ""}">${esc(o.name)}${zusatz}${wert}</li>`;
+  }).join("");
+}
+function optionenAuf() {
+  if (OPT.auf) return optionenZu();
+  OPT.auf = true;
+  if (!OPTIONEN[OPT.idx]) OPT.idx = 0;
+  optionenZeichnen();
+  $("optionen").classList.add("an");
+  fbMelden();
+}
+function bereichZurueck() {
+  if (!OPT.bereich) return;
+  OPT.platz.replaceWith(OPT.bereich);
+  OPT.bereich = OPT.platz = null;
+  $("optionen").classList.remove("bereich");
+  $("opt-titel").textContent = "OPTIONEN";
+  optionenZeichnen();
+}
+function optionenZu() {
+  bereichZurueck();
+  OPT.auf = false;
+  $("optionen").classList.remove("an");
+  fbMelden();
+}
+function optionWaehlen(i) {
+  const o = OPTIONEN[i];
+  if (!o) return;
+  OPT.idx = i;
+  if (o.bereich) {
+    const el = o.bereich();
+    if (!el) return toast("Diesen Bereich gibt es nicht.");
+    OPT.platz = document.createComment("optionen");
+    el.replaceWith(OPT.platz);
+    $("opt-bereich").appendChild(el);
+    OPT.bereich = el;
+    $("opt-titel").textContent = (o.titel || o.name).toUpperCase();
+    $("optionen").classList.add("bereich");
+    $("opt-bereich").scrollTop = 0;
+    return;
+  }
+  pultAktion(o.taste);
+  if (o.aktion) return optionenZu();                       // Programm neu: Menü zu, man sieht, was kommt
+  optionenZeichnen();
+  setTimeout(optionenZeichnen, 600);                       // KI meldet ihren Zustand etwas später
+}
+function optionenTaste(t) {                                // 2/8 = hoch/runter, 6/5 = an/aus bzw. öffnen, 4/zurück = zurück/zu
+  if (t === "optionen") return optionenZu();
+  if (OPT.bereich) {
+    if (t === "4" || t === "zurueck") bereichZurueck();
+    else if (t === "2" || t === "8") $("opt-bereich").scrollBy({ top: t === "8" ? 120 : -120, behavior: "smooth" });
+    return;
+  }
+  const w = optWahl(), pos = Math.max(0, w.indexOf(OPT.idx));
+  if (t === "2" || t === "8") { OPT.idx = w[(pos + (t === "8" ? 1 : w.length - 1)) % w.length]; return optionenZeichnen(); }
+  if (t === "5" || t === "6") return optionWaehlen(OPT.idx);
+  if (t === "4" || t === "zurueck") return optionenZu();
+}
+$("opt-liste").addEventListener("click", (e) => { const li = e.target.closest("[data-opt]"); if (li) optionWaehlen(+li.dataset.opt); });
+$("optionen").addEventListener("click", (e) => { if (e.target.id === "optionen") optionenZu(); });   // daneben = zu
+document.addEventListener("keydown", (e) => {
+  if (!OPT.auf || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tippt = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  const k = { ArrowUp: "2", ArrowDown: "8", ArrowLeft: "4", ArrowRight: "6", Enter: "5", Escape: "zurueck", o: "optionen" }[e.key];
+  if (!k || (tippt && k !== "zurueck") || (OPT.bereich && k === "5")) return;
+  if (tippt) document.activeElement.blur();
+  e.preventDefault(); e.stopImmediatePropagation();
+  optionenTaste(k);
+}, true);
+// Taste ZUFALL neben der Suche: ein guter, noch nicht gesehener Spielfilm (keine Serie, keine Doku) läuft sofort
+async function zufallsfilm() {
+  try {
+    const f = await api("/api/videothek/zufall");
+    toast(`🎲 Zufall: ${f.titel}${f.jahr ? ` (${f.jahr})` : ""} · ${f.genre} · ${zahlDe(f.note.toFixed(1))}/10`);
+    filmAbspielen(f.id);
+  } catch (err) { toast(err.message); }
+}
 async function regalKlick(e) {
   const sort = e.target.closest("[data-sortieren]");
   if (sort) return sortierungWaehlen(sort.dataset.sortieren);
   const gen = e.target.closest("[data-genre]");
   if (gen) return genreFiltern(gen.dataset.genre);
   if (e.target.closest("[data-suche-weg]")) return sucheSetzen("", true);
+  if (e.target.closest("[data-zufall]")) return zufallsfilm();
   const pfeil = e.target.closest("[data-regal]");
   if (pfeil) return regalSeite(+pfeil.dataset.regal);
   const vhs = e.target.closest("[data-film]");
@@ -2195,6 +2481,7 @@ function filmkarte(id) {
   ki.className = "ki laedt";
   ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>Ich krame in meinem Gedächtnis …</span>`;
   $("filmkarte").classList.add("an");
+  fbMelden();
   $("fk-abspielen").focus();
   api("/api/videothek/ki", { id }).then((r) => {
     if (FK.id !== id) return;                              // inzwischen zurückgelegt oder ein anderer Film
@@ -2203,7 +2490,7 @@ function filmkarte(id) {
     else ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>${r.ki ? "Dazu fällt mir gerade nichts Verlässliches ein." : "Die KI ist gerade nicht erreichbar."}</span>`;
   }).catch(() => { if (FK.id === id) { ki.className = "ki"; ki.innerHTML = `<small>DIE KI ERZÄHLT</small><span>Die KI ist gerade nicht erreichbar.</span>`; } });
 }
-function filmkarteZu() { FK.id = null; $("filmkarte").classList.remove("an"); }
+function filmkarteZu() { FK.id = null; $("filmkarte").classList.remove("an"); fbMelden(); }
 $("fk-zurueck").onclick = filmkarteZu;
 $("fk-abspielen").onclick = () => { const id = FK.id; filmkarteZu(); if (id) filmAbspielen(id); };
 $("filmkarte").addEventListener("click", (e) => { if (e.target.id === "filmkarte") filmkarteZu(); });   // daneben = zurücklegen
@@ -2225,6 +2512,22 @@ async function filmAbspielen(id) {
 }
 $("btn-info").onclick = () => info();
 $("btn-vollbild").onclick = vollbild;
+// Serien-Kassette aus dem Regal: alle Folgen der Staffel – ein Klick springt direkt zu dieser Folge
+function renderFolgen(k) {
+  $("folgen").innerHTML = k ? `<div class="kopf">${esc(k.name)} · Staffel ${k.staffel} – Folge wählen:</div>` +
+    k.folgen.map((f) => `<button class="small${f.video_id === k.aktuell ? " on" : ""}" data-folge="${esc(f.video_id)}" ` +
+      `title="Folge ${f.folge ?? ""} jetzt abspielen">${f.folge ?? "▶"}</button>`).join("") : "";
+}
+$("folgen").addEventListener("click", async (e) => {
+  const vid = e.target.dataset?.folge, k = program.kassette;
+  if (!vid || !k || vid === k.aktuell) return;
+  if (program.current) logEvent("videothek", { position: pos(), duration: dur(), payload: { folge: vid } });
+  try {
+    program = await api("/api/videothek/abspielen", { id: k.id, ab: vid });
+    renderProgram();
+    if (playerReady) playCurrent();
+  } catch (err) { toast(err.message); }
+});
 $("prog").addEventListener("click", async (e) => {
   const id = e.target.dataset?.skipplan;
   if (!id) return;
@@ -2473,6 +2776,9 @@ function playCurrent() {
   clearTimeout(liveTimer);
   // Livestream (nur bei Eilmeldungen): höchstens live_max_s auf Sendung, dann geht das Programm weiter
   if (c.live_max_s) liveTimer = setTimeout(() => { if (loadedId === c.id) advance("gesendet"); }, c.live_max_s * 1000);
+  // Lückenfüller (90er-Werbung): bricht genau ab, wenn die nächste geplante Sendung beginnt
+  else if (c.bis) liveTimer = setTimeout(() => { if (loadedId === c.id) advance("gesendet"); },
+                                         Math.max(0, Date.parse(c.bis) - Date.now()));
   logEvent("load", { payload: { title: c.title, schedule_id: c.id, kind: c.kind } });
   player.loadVideoById({ videoId: c.video_id, startSeconds: c.start_s || 0 });
 }
@@ -2484,7 +2790,10 @@ async function advance(outcome, extra = {}) {
   $("btn-skip").disabled = true;
   const t = setTimeout(() => toast("Nächste Sendung wird vorbereitet …"), 600);
   try {
-    program = await api("/api/program/advance", { outcome, position: pos(), ...extra });
+    // Retro-Fernseher: Fernseher-Ansicht mit Röhre und Antenne – Lücken füllt dann 90er-Werbung
+    const retro = document.body.classList.contains("tv-modus") && !document.body.classList.contains("modern")
+      && document.body.classList.contains("roehre") && ANT.an;
+    program = await api("/api/program/advance", { outcome, position: pos(), linear: LIN.an, retro, ...extra });
   } catch (e) { toast(e.message); }
   finally { clearTimeout(t); weiter = false; $("btn-skip").disabled = false; }
   renderProgram();
@@ -2796,7 +3105,7 @@ async function speichern() {
     gsZeigen(r.liste);
     const p = r.eintrag?.position_s;
     toast(`Gespeichert: ${c.title}` + (p >= 30 ? ` (Stelle ${fmtDur(p)})` : ""));
-    if (r.eintrag && document.body.classList.contains("tv-modus")) aufKassetteSchreiben(r.eintrag, !schonDa);
+    if (r.eintrag && mitBand()) aufKassetteSchreiben(r.eintrag, !schonDa);
     else if (r.eintrag) {                // normale Ansicht: Fenster mit den Kassetten, der Titel wird aufs Etikett geschrieben
       fensterZu(); fensterAuf("kassetten", "GESPEICHERT"); fensterKassetten(r.eintrag.fach, !schonDa);
       document.querySelector("#fenster-inhalt .kassette-karte.schreibt, #fenster-inhalt .kassette-karte.neu")?.scrollIntoView({ block: "nearest" });
@@ -2883,7 +3192,7 @@ function stapelSeite(n) {
 }
 function kassetten(an) {
   if (!an) { if (FE.art === "kassetten") fensterZu(); if (KS.seite) stapelSeite(0); return; }
-  if (!document.body.classList.contains("tv-modus")) {               // normale Ansicht: Fenster nur mit den Etiketten
+  if (!mitBand()) {               // normale Ansicht und moderner Fernseher: Fenster nur mit den Etiketten
     fensterZu(); fensterAuf("kassetten", "GESPEICHERT"); fensterKassetten(); return;
   }
   stapelBauen();

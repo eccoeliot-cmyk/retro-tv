@@ -40,7 +40,7 @@ WICHTIG
   - Diese Anwendung nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert.
 
 HANDY ALS FERNBEDIENUNG
-  Am Fernseher die schmale Taste „Fernbedienung erhalten“ unter dem VU-Meter drücken und den QR-Code mit der
+  Am Fernseher die Taste „Fernbedienung erhalten“ unter dem VU-Meter drücken und den QR-Code mit der
   Handy-Kamera scannen (Handy und PC im selben WLAN). Die Fernbedienung läuft im Browser, nichts zu installieren.
   Tipp: im Browser-Menü „Zum Startbildschirm hinzufügen“. Windows fragt beim ersten Start evtl., ob Python
   im privaten Netzwerk kommunizieren darf – das ist für die Handy-Fernbedienung nötig.

@@ -198,7 +198,7 @@ def plan_kette(conn: sqlite3.Connection, beginn: datetime) -> list[dict]:
     kette: list[dict] = []
     t = beginn
     laeuft = conn.execute(
-        """SELECT s.id, s.video_id, s.kind, s.start_s, v.duration_s, f.position FROM program_schedule s
+        """SELECT s.id, s.video_id, s.kind, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s, f.position FROM program_schedule s
            LEFT JOIN videos v ON v.video_id=s.video_id LEFT JOIN sehfortschritt f ON f.video_id=s.video_id
            WHERE s.status='laeuft' ORDER BY s.id DESC LIMIT 1""").fetchone()
     if laeuft:
@@ -208,7 +208,7 @@ def plan_kette(conn: sqlite3.Connection, beginn: datetime) -> list[dict]:
                       "laufend": True})
         t = ende
     for sid, vid, kind, start_s, dauer in conn.execute(
-            """SELECT s.id, s.video_id, s.kind, s.start_s, v.duration_s FROM program_schedule s
+            """SELECT s.id, s.video_id, s.kind, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
                LEFT JOIN videos v ON v.video_id=s.video_id
                WHERE s.status='geplant' ORDER BY s.id""").fetchall():
         ende = t + timedelta(seconds=max(0.0, (dauer or 0) - (start_s or 0)))

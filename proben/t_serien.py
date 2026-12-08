@@ -306,8 +306,10 @@ try:
            ids[-4:] == ["film", "serien", "musik", "podcast"] and [s["taste"] for s in sd.alle()][-4:] == ["7", "8", "9", "0"])
     jetzt = db.now()
     mu, po = sd.profil("musik"), sd.profil("podcast")
-    pruefe("Musik: Konzert passt, Gespräch nicht", sd.passt({"format": "doku", "duration_s": 3600, "topics": ["musik"]}, jetzt, mu)
-           and not sd.passt({"format": "doku", "duration_s": 3600, "topics": ["musik", "gespraeche"]}, jetzt, mu))
+    clip = {"format": "kurzbeitrag", "duration_s": 240, "title": "MEUTE - Reset", "channel_title": "MEUTE"}
+    pruefe("Musik: Clip passt, Konzert und Gespräch nicht", sd.passt({**clip, "topics": ["musik"]}, jetzt, mu)
+           and not sd.passt({"format": "doku", "duration_s": 3600, "title": "MEUTE - Live in Paris", "topics": ["musik"]}, jetzt, mu)
+           and not sd.passt({**clip, "topics": ["musik", "gespraeche"]}, jetzt, mu))
     pruefe("Podcast: langes Gespräch passt, 5-Minuten-Clip nicht",
            sd.passt({"format": "doku", "duration_s": 5400, "topics": ["gespraeche"]}, jetzt, po)
            and not sd.passt({"format": "kurzbeitrag", "duration_s": 300, "topics": ["gespraeche"]}, jetzt, po))

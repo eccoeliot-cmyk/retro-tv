@@ -58,8 +58,12 @@ class Profile:
         return 1.0 / (1.0 + 0.35 * max(self.saturation.get(t, 0.0) for t in topics))
 
 
+SELBST_GEWAEHLT = ("film", "vorspann", "trailer", "gespeichert")   # aus Videothek/Regal – Überspringen = nur weiter
+
+
 def _collect_views() -> list[View]:
     views: dict[tuple, View] = {}
+    selbst: set[tuple] = set()
     for e in db.rows("SELECT ts, session_id, video_id, type, position, duration, payload FROM events "
                      "WHERE video_id IS NOT NULL ORDER BY id"):
         key = (e["session_id"], e["video_id"])
@@ -72,12 +76,17 @@ def _collect_views() -> list[View]:
         if e["duration"]:
             v.duration = max(v.duration, float(e["duration"]))
         t = e["type"]
+        if t == "load" and e["payload"] and any(f'"kind": "{k}"' in e["payload"] or f'"kind":"{k}"' in e["payload"]
+                                                for k in SELBST_GEWAEHLT):
+            selbst.add(key)
         if t == "ended":
             v.ended = True
         elif t in ("umschalten", "videothek"):
             v.umgeschaltet = True             # zählt nicht als Überspringen oder Abbruch
         elif t == "skip_vorschau":
             v.skipped = v.vorschau = True
+        elif t == "skip" and key in selbst and not (e["payload"] and "directive" in e["payload"]):
+            v.umgeschaltet = True             # selbst gewählt (Videothek): weiter zur nächsten Folge ist kein „mag ich nicht“
         elif t == "skip":
             v.skipped = True
             if e["payload"] and "directive" in e["payload"]:

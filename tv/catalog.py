@@ -151,9 +151,9 @@ def ingest(videos: list[dict], source: str, hint: str | None = None) -> int:
                        embeddable=excluded.embeddable, blocked_here=excluded.blocked_here, live=excluded.live,
                        views=excluded.views, thumbnail=excluded.thumbnail, format=excluded.format,
                        topics=excluded.topics, lang=excluded.lang,
-                       status=CASE WHEN videos.exclude_reason IN ('nicht abspielbar','Doppelung','veraltet')
+                       status=CASE WHEN videos.exclude_reason IN ('nicht abspielbar','nicht mehr verfügbar','Doppelung','veraltet')
                                    THEN videos.status ELSE excluded.status END,
-                       exclude_reason=CASE WHEN videos.exclude_reason IN ('nicht abspielbar','Doppelung','veraltet')
+                       exclude_reason=CASE WHEN videos.exclude_reason IN ('nicht abspielbar','nicht mehr verfügbar','Doppelung','veraltet')
                                    THEN videos.exclude_reason ELSE excluded.exclude_reason END,
                        last_checked=excluded.last_checked""",
                 (v["video_id"], v.get("channel_id"), v.get("channel_title"), v.get("title"), v.get("description"),

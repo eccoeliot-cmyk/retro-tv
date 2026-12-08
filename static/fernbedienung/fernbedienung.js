@@ -272,9 +272,10 @@ function bedienen(e) {
   e.preventDefault();
   b.classList.add("druck");
   setTimeout(() => b.classList.remove("druck"), 120);
-  taste(b.dataset.k);
+  // Videothek offen: das Steuerkreuz der modernen Fernbedienung bewegt die Markierung wie 2/4/6/8, OK wählt (5)
+  taste(FB.zustand?.regal && b.dataset.regal ? b.dataset.regal : b.dataset.k);
   if (b.closest("#zusatz") && document.body.classList.contains("eng")) setTimeout(() => document.body.classList.remove("mehr"), 250);
-  if (b.closest("#fach") && /^\d$/.test(b.dataset.k) && FB.eingabe === null) setTimeout(() => document.body.classList.remove("mehr"), 250);
+  if (b.closest("#fach") && /^\d$/.test(b.dataset.k) && FB.eingabe === null && !FB.zustand?.regal) setTimeout(() => document.body.classList.remove("mehr"), 250);
 }
 document.addEventListener("pointerdown", bedienen);
 document.addEventListener("click", (e) => { if (e.target.closest("[data-k]")) e.preventDefault(); });

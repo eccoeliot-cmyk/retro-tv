@@ -141,10 +141,24 @@ def taste_senden(taste: str) -> bool:
     return True
 
 
+_seiten: dict[str, dict] = {}     # je offener Fernseher-Seite der zuletzt gemeldete Zustand
+SEITE_FRISCH_S = 60
+
+
 def zustand_setzen(zustand) -> None:
-    if isinstance(zustand, dict):
-        _zustand.clear()
-        _zustand.update(zustand, ts=time.time())
+    """Zustand einer Fernseher-Seite merken. Sind mehrere Seiten offen (z. B. zweiter Browser-Tab), zählt fürs Handy
+    die eingeschaltete, sonst die zuletzt bediente – nicht einfach die, die zuletzt gemeldet hat."""
+    if not isinstance(zustand, dict):
+        return
+    jetzt = time.time()
+    _seiten[str(zustand.get("seite") or "?")[:40]] = {**zustand, "ts": jetzt}
+    for k in [k for k, z in _seiten.items() if jetzt - z["ts"] >= SEITE_FRISCH_S]:
+        del _seiten[k]
+    beste = max(_seiten.values(), key=lambda z: (bool(z.get("an")),
+                                               z.get("bedient") if isinstance(z.get("bedient"), (int, float)) else 0,
+                                               z["ts"]))
+    _zustand.clear()
+    _zustand.update(beste)
 
 
 def warten(nach: int, zustand: dict | None) -> dict:
@@ -172,6 +186,7 @@ def zustand_fuer_handy() -> dict:
             "titel": _zustand.get("titel") if frisch else None, "kanal": _zustand.get("kanal") if frisch else None,
             "leds": [str(x) for x in (_zustand.get("leds") or [])][:20] if frisch else [],
             "oldschool": bool(_zustand.get("oldschool")) if frisch else None,
+            "regal": bool(_zustand.get("regal")) if frisch else False,   # Videothek offen: Steuerkreuz = 2/4/6/8, OK = 5
             "meldung": _meldung() if frisch else None}
 
 

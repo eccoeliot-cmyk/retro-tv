@@ -336,7 +336,7 @@ def _context(now: datetime) -> list[Slot]:
     since = (now - timedelta(hours=CONTEXT_HOURS)).isoformat(timespec="seconds")
     rs = db.rows(
         """SELECT s.video_id, s.kind, s.status, s.started_at, v.channel_id, v.topics, v.format, v.title,
-                  v.duration_s FROM program_schedule s
+                  CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
            JOIN videos v ON v.video_id = s.video_id
            WHERE (s.started_at IS NOT NULL AND s.started_at >= ? AND s.status NOT IN ('ausgefallen','verworfen'))
               OR s.status IN ('laeuft','geplant')
@@ -484,7 +484,7 @@ def _dauer(r: dict) -> float:
 
 def _planned_end(now: datetime) -> tuple[datetime, int]:
     planned = db.rows(
-        """SELECT s.status, s.kind, s.started_at, s.start_s, v.duration_s FROM program_schedule s
+        """SELECT s.status, s.kind, s.started_at, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
            JOIN videos v ON v.video_id=s.video_id
            WHERE s.status IN ('laeuft','geplant') ORDER BY CASE WHEN s.status='laeuft' THEN 0 ELSE 1 END, s.id""")
     end = now
@@ -495,8 +495,10 @@ def _planned_end(now: datetime) -> tuple[datetime, int]:
 
 
 @_seriell
-def fill(now: datetime | None = None, resume_first: bool = False) -> int:
-    """Plant bis zum Horizont (Standard 120 Minuten) voraus. Gibt die Zahl neuer Sendungen zurück."""
+def fill(now: datetime | None = None, resume_first: bool = False, lang_zuerst: bool = False) -> int:
+    """Plant bis zum Horizont (Standard 120 Minuten) voraus. Gibt die Zahl neuer Sendungen zurück.
+    `lang_zuerst` (nach dem Überspringen): die erste neue Sendung möglichst nicht unter LANG_S – keine Kurzvideos –,
+    sofern bis zum nächsten festen Platz so viel Zeit ist."""
     now = now or db.now()
     cfg = load_config()
     horizon = now + timedelta(minutes=int(cfg.get("plan_horizon_min", 120)))
@@ -582,6 +584,8 @@ def fill(now: datetime | None = None, resume_first: bool = False) -> int:
                     continue
                 if davor:
                     pool = davor                      # bis zur Wunschfolge nur, was rechtzeitig endet
+            if lang_zuerst and added == 0 and n_planned == 0:
+                pool = _lang(pool, (platz["beginn_dt"] - end).total_seconds() if platz else None)
             choice = _choose(pool, ctx, profile, interests, now, share, at=end,
                              resume_first=resume_first and added == 0 and n_planned == 0)
             if w and end >= w["beginn"] - serien.WUNSCH_FENSTER and (not choice or _schwach(choice, pool)):
@@ -784,7 +788,7 @@ def _parken(conn, sender_id: str, now: datetime, position: float | None) -> None
     """Den verlassenen Sender linear weiterlaufen lassen: laufende und geplante Sendungen bekommen ihre Sendezeit
     (virt_ab) auf der Weltuhr und warten als „geparkt“, bis man zurückschaltet."""
     rows = conn.execute(
-        """SELECT s.id, s.kind, s.status, s.started_at, s.start_s, v.duration_s FROM program_schedule s
+        """SELECT s.id, s.kind, s.status, s.started_at, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
            JOIN videos v ON v.video_id=s.video_id WHERE s.status IN ('laeuft','geplant')
            ORDER BY CASE WHEN s.status='laeuft' THEN 0 ELSE 1 END, s.id""").fetchall()
     t: datetime | None = None
@@ -814,7 +818,7 @@ def _parken(conn, sender_id: str, now: datetime, position: float | None) -> None
 def _einsteigen(sender_id: str, now: datetime, linear: bool = True) -> bool:
     """Zum Sender zurück: was inzwischen gelaufen wäre, ist verpasst; die Sendung, die jetzt liefe, beginnt an der
     Stelle, an der sie linear gerade wäre. False, wenn der Sender nichts Geparktes mehr hat, das noch läuft."""
-    rows = db.rows("""SELECT s.id, s.kind, s.start_s, s.virt_ab, s.halt_s, v.duration_s FROM program_schedule s
+    rows = db.rows("""SELECT s.id, s.kind, s.start_s, s.virt_ab, s.halt_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
                       JOIN videos v ON v.video_id=s.video_id WHERE s.status='geparkt' AND COALESCE(s.sender, 'haupt')=?
                       ORDER BY s.virt_ab, s.id""", (sender_id,))
     if not rows:
@@ -847,7 +851,7 @@ def _einsteigen(sender_id: str, now: datetime, linear: bool = True) -> bool:
 def _einstieg_versetzen(now: datetime) -> None:
     """Sender ohne bisherigen Verlauf: Er „läuft“ seit dem letzten vollen oder halben Stundenschlag – man steigt
     mitten in die laufende Sendung ein (kurze Beiträge und Sondersendungen beginnen von vorn)."""
-    cur = db.one("""SELECT s.id, s.kind, s.start_s, v.duration_s FROM program_schedule s JOIN videos v ON v.video_id=s.video_id
+    cur = db.one("""SELECT s.id, s.kind, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s JOIN videos v ON v.video_id=s.video_id
                     WHERE s.status='laeuft'""")
     if not cur or cur["kind"] in NICHT_LINEAR + ("fortsetzung",):
         return
@@ -907,7 +911,7 @@ def pause_nachholen(position: float, pause_s: float) -> float | None:
     liefe, beginnt mittendrin. Selbst Gewähltes (Film, Videothek, Gespeichertes, Vorspann) und Eilmeldungen
     warten dagegen – wie ein angehaltener Videorekorder.
     Rückgabe: neue Stelle in der laufenden Sendung, oder None, wenn jetzt eine andere Sendung läuft."""
-    cur = db.one("""SELECT s.id, s.kind, s.start_s, v.duration_s FROM program_schedule s
+    cur = db.one("""SELECT s.id, s.kind, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
                     JOIN videos v ON v.video_id=s.video_id WHERE s.status='laeuft'""")
     if not cur or cur["kind"] in NICHT_LINEAR or pause_s < EINSTIEG_TOLERANZ_S / 4:
         return position
@@ -918,7 +922,7 @@ def pause_nachholen(position: float, pause_s: float) -> float | None:
     rest -= max(0.0, bis_ende)
     with db.tx() as conn:
         conn.execute("UPDATE program_schedule SET status='verpasst', ended_at=? WHERE id=?", (db.now_iso(), cur["id"]))
-        for r in conn.execute("""SELECT s.id, s.kind, s.start_s, v.duration_s FROM program_schedule s
+        for r in conn.execute("""SELECT s.id, s.kind, s.start_s, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s FROM program_schedule s
                                  JOIN videos v ON v.video_id=s.video_id WHERE s.status='geplant' ORDER BY s.id""").fetchall():
             r = dict(r)
             if r["kind"] in NICHT_LINEAR:                # selbst Gewähltes beginnt von vorn
@@ -957,12 +961,13 @@ VIDEOTHEK_ARTEN = ("vorspann", "trailer", "film", "gespeichert")   # vom Zuschau
 
 
 @_seriell
-def videothek_abspielen(video_id: str, mit_vorspann: bool = True) -> list[int]:
+def videothek_abspielen(video_id: str, mit_vorspann: bool = True, ab: str | None = None) -> list[int]:
     """Film aus dem Regal sofort zeigen – auf Wunsch mit VHS-Vorspann (FSK-Ansage) und zwei Trailern aus seiner Zeit.
-    Die laufende Sendung wird unterbrochen (später fortsetzbar), danach plant der eingeschaltete Sender weiter."""
+    Die laufende Sendung wird unterbrochen (später fortsetzbar), danach plant der eingeschaltete Sender weiter.
+    Serien-Kassette: `ab` = Video-ID der gewünschten Folge (sonst weiter, wo man aufgehört hat)."""
     from . import videothek
     if video_id.startswith("serie:"):
-        return _kassette_abspielen(video_id)
+        return _kassette_abspielen(video_id, ab)
     film = db.one("SELECT * FROM videothek_filme WHERE video_id=?", (video_id,))
     if not film:
         raise ValueError("Diesen Film gibt es nicht im Regal.")
@@ -996,24 +1001,75 @@ KASSETTE_MAX_FOLGEN = 30
 KASSETTE_HINWEIS: dict = {"text": None}
 
 
-def _kassette_abspielen(kassetten_id: str) -> list[int]:
-    """Serien-Kassette: alle Folgen der Staffel nacheinander (Playlist), danach plant der Sender weiter.
+KASSETTE_VON_VORN_S = 30       # weniger gesehen: die Folge beginnt von vorn
+KASSETTE_FAST_ZU_ENDE = 0.95   # so weit gesehen: gilt als gesehen, weiter mit der nächsten
+KASSETTE_RUECKSPRUNG_S = 5     # beim Weiterschauen ein paar Sekunden vor der Stelle einsteigen
+
+
+def kassette_einstieg(folgen: list[dict]) -> tuple[int, int | None]:
+    """Wo man in der Staffel aufgehört hat: (Index der Folge, Startsekunde oder None). Maßgeblich ist die zuletzt
+    gestartete Folge dieser Staffel (aus dem Regal oder vom Seriensender): zu Ende/übersprungen → die nächste,
+    unterbrochen → dieselbe an der Stelle. Nach der letzten Folge beginnt die Staffel von vorn."""
+    ids = [f["video_id"] for f in folgen]
+    if not ids:
+        return 0, None
+    r = db.one(f"""SELECT video_id, status, started_at, watched_s FROM program_schedule
+                   WHERE kind IN ('film','serie') AND started_at IS NOT NULL
+                     AND status IN ('gesendet','uebersprungen','ausgefallen','unterbrochen','laeuft')
+                     AND video_id IN ({','.join('?' * len(ids))})
+                   ORDER BY started_at DESC, id DESC LIMIT 1""", ids)
+    if not r:
+        return 0, None
+    i = ids.index(r["video_id"])
+    naechste = (i + 1 if i + 1 < len(ids) else 0), None
+    if r["status"] in ("gesendet", "uebersprungen", "ausgefallen"):
+        return naechste
+    pos = r["watched_s"]
+    if pos is None:
+        e = db.one("SELECT MAX(position) AS p FROM events WHERE video_id=? AND ts>=? AND position IS NOT NULL",
+                   (r["video_id"], r["started_at"]))
+        pos = e["p"] if e else None
+    dauer = folgen[i].get("dauer_s") or 0
+    if pos and dauer and pos >= dauer * KASSETTE_FAST_ZU_ENDE:
+        return naechste
+    if not pos or pos < KASSETTE_VON_VORN_S:
+        return i, None
+    return i, int(pos) - KASSETTE_RUECKSPRUNG_S
+
+
+def _kassette_abspielen(kassetten_id: str, ab: str | None = None) -> list[int]:
+    """Serien-Kassette: die Folgen der Staffel nacheinander (Playlist), danach plant der Sender weiter.
+    Ohne `ab` geht es dort weiter, wo man in der Staffel aufgehört hat; `ab` = Video-ID einer Folge: ab dieser.
     Die Serie läuft außerdem auf dem Seriensender weiter (serien.aus_videothek)."""
     s, folgen = serien.kassette_folgen(kassetten_id)
+    if ab:
+        i = next((n for n, f in enumerate(folgen) if f["video_id"] == ab), None)
+        if i is None:
+            raise ValueError("Diese Folge gibt es auf der Kassette nicht.")
+        start = None
+    else:
+        i, start = kassette_einstieg(folgen)
     prof = sd.aktiv()
     block = sd.block_at(db.now(), prof)["id"]
     ids: list[int] = []
     with db.tx() as conn:
         conn.execute("UPDATE program_schedule SET status='unterbrochen', ended_at=? WHERE status='laeuft'", (db.now_iso(),))
         conn.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geplant'")
-        ziel = serien.aus_videothek(s, folgen[0], conn) if folgen[0]["folge"] else None   # Staffel-Video: nur abspielen
-        KASSETTE_HINWEIS["text"] = f"{s['name']} läuft ab jetzt auch auf {ziel} weiter." if ziel else None
-        for f in folgen[:KASSETTE_MAX_FOLGEN]:
-            cur = conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, block, sender) "
-                               "VALUES (?, 'film', ?, 'geplant', ?,?,?)",
+        ziel = serien.aus_videothek(s, folgen[i], conn) if folgen[i]["folge"] else None   # Staffel-Video: nur abspielen
+        hinweise = []
+        if not ab and (i or start):
+            f = folgen[i]
+            hinweise.append("Weiter, wo du aufgehört hast: " + (f"Folge {f['folge']}" if f["folge"] else "die Staffel") +
+                            (f" ab {start // 60}:{start % 60:02d}" if start else ""))
+        if ziel:
+            hinweise.append(f"{s['name']} läuft ab jetzt auch auf {ziel} weiter.")
+        KASSETTE_HINWEIS["text"] = " · ".join(hinweise) or None
+        for n, f in enumerate(folgen[i:i + KASSETTE_MAX_FOLGEN]):
+            cur = conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, start_s, block, "
+                               "sender) VALUES (?, 'film', ?, 'geplant', ?,?,?,?)",
                                (f["video_id"], f"Videothek · {s['name']} · Staffel {f['staffel']}, " +
                                 (f"Folge {f['folge']}" if f["folge"] else "ganze Staffel"),
-                                db.now_iso(), block, prof["id"]))
+                                db.now_iso(), start if n == 0 else None, block, prof["id"]))
             ids.append(cur.lastrowid)
     _promote_next()
     fill()
@@ -1045,7 +1101,7 @@ def gespeichert_abspielen(video_id: str, ab_stelle: bool = False) -> int:
 @_seriell
 def skip_planned(schedule_id: int) -> dict | None:
     """Eine Sendung aus der Vorschau streichen (noch nicht gelaufen). Gibt die gestrichene Zeile zurück."""
-    row = db.one("SELECT id, video_id FROM program_schedule WHERE id=? AND status='geplant'", (schedule_id,))
+    row = db.one("SELECT id, video_id, kind FROM program_schedule WHERE id=? AND status='geplant'", (schedule_id,))
     if not row:
         return None
     with db.tx() as conn:
@@ -1054,27 +1110,128 @@ def skip_planned(schedule_id: int) -> dict | None:
     return row
 
 
+LANG_S = 15 * 60               # nach dem Überspringen: möglichst nichts Kürzeres (keine Shorts)
+LUECKE_MIN_S = 90             # kleinere Lücken füllt nichts – die nächste Sendung beginnt eben etwas früher
+FUELLER_MIN_S = 180           # kürzere Videos (Shorts, Clips) füllen keine Lücke
+FESTE_ARTEN = WUNSCH_UNANTASTBAR + VIDEOTHEK_ARTEN + ("werbung",)
+
+
+def _lang(pool: list[dict], zeit_s: float | None) -> list[dict]:
+    """Aus dem Pool nur die Langen (ab LANG_S), wenn es welche gibt und die Zeit dafür reicht."""
+    if zeit_s is not None and zeit_s < LANG_S:
+        return pool
+    lang = [v for v in pool if (v["duration_s"] or 0) >= LANG_S]
+    return lang or pool
+
+
+def _fueller_programm(sekunden: float, now: datetime) -> list[dict]:
+    """Passende Sendungen des eingeschalteten Senders, die zusammen in die Lücke passen – möglichst lange zuerst."""
+    cfg = load_config()
+    prof = sd.aktiv()
+    share = float(prof["entdeckung"]) if "entdeckung" in prof else float(cfg.get("discovery_share", 0.2))
+    profile = compute()
+    interests = {it.id: it for it in load_interests(active_only=False)}
+    ctx = _context(now)
+    exclude = {x.video_id for x in ctx} | {r["video_id"] for r in db.rows(
+        "SELECT video_id FROM program_schedule WHERE status='geparkt'")}
+    cands = [v for v in _candidates(profile, now, exclude) if not v.get("resume_s")]
+    out: list[dict] = []
+    rest, t = float(sekunden), now
+    while rest >= max(LUECKE_MIN_S, FUELLER_MIN_S):
+        pool = [v for v in cands if FUELLER_MIN_S <= (v["duration_s"] or 0) <= rest]
+        if not pool:
+            break
+        choice = _choose(_lang(pool, rest), ctx, profile, interests, now, share, at=t)
+        if not choice:
+            break
+        v, kind = choice
+        dauer = float(v["duration_s"] or 0)
+        out.append({"video_id": v["video_id"], "kind": kind, "start_s": None, "laenge_s": None,
+                    "reason": "Bis zur nächsten Sendung · " + _reason(v, kind, ctx, interests)})
+        ctx.append(Slot(v["video_id"], v["channel_id"], v["topics"], v["format"], kind, v["tokens"], t, dauer))
+        cands.remove(v)
+        rest -= dauer
+        t += timedelta(seconds=dauer)
+    return out
+
+
+def _luecke_fuellen(sekunden: float, retro: bool) -> int:
+    """LINEAR: Die laufende Sendung endet vor ihrer Sendezeit (übersprungen, ausgefallen, vorzeitig zu Ende).
+    Die nächste geplante Sendung behält ihren Beginn; bis dahin laufen passende Sendungen, die hineinpassen –
+    im Retro-Fernseher (Röhre und Antenne an) stattdessen 90er-Werbung, die beim Beginn abgebrochen wird."""
+    from . import videothek
+    rows = db.rows("SELECT * FROM program_schedule WHERE status='geplant' ORDER BY id")
+    if not rows or rows[0]["kind"] in VIDEOTHEK_ARTEN:
+        return 0
+    fueller: list[dict] = []
+    if retro:
+        fueller = [{**w, "kind": "werbung", "reason": "Werbung"} for w in videothek.werbung(sekunden)]
+    if not fueller:
+        fueller = _fueller_programm(sekunden, db.now())
+    if not fueller:
+        return 0
+    prof = sd.aktiv()
+    jetzt = db.now()
+    with db.tx() as conn:
+        # Die Füller kommen vor das Geplante: es wird hinter ihnen neu eingereiht (alte Zeilen bleiben als „verworfen“)
+        conn.execute("UPDATE program_schedule SET status='verworfen' WHERE status='geplant'")
+        for f in fueller:
+            conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, start_s, laenge_s, "
+                         "block, sender) VALUES (?,?,?, 'geplant', ?,?,?,?,?)",
+                         (f["video_id"], f["kind"], f["reason"], db.now_iso(), f["start_s"], f["laenge_s"],
+                          sd.block_at(jetzt, prof)["id"], prof["id"]))
+        for r in rows:
+            conn.execute("INSERT INTO program_schedule (video_id, kind, reason, status, created_at, start_s, laenge_s, "
+                         "block, sender, ansage) VALUES (?,?,?, 'geplant', ?,?,?,?,?,?)",
+                         (r["video_id"], r["kind"], r["reason"], r["created_at"], r["start_s"], r["laenge_s"],
+                          r["block"], r["sender"], r["ansage"]))
+    if retro and fueller[0]["kind"] == "werbung":
+        videothek.gespielt([f["video_id"] for f in fueller])
+    return len(fueller)
+
+
 @_seriell
-def advance(outcome: str, position: float | None = None, error_code: int | None = None) -> None:
+def advance(outcome: str, position: float | None = None, error_code: int | None = None,
+            linear: bool = False, retro: bool = False) -> None:
     """Laufende Sendung abschließen und die nächste starten.
-    outcome: gesendet | uebersprungen | ausgefallen"""
+    outcome: gesendet | uebersprungen | ausgefallen
+    `linear` (Taste LINEAR an): Endet die Sendung vor ihrer Sendezeit, wird die Lücke bis zur nächsten geplanten
+    Sendung gefüllt (`retro`: Röhre + Antenne im Fernseher an → 90er-Werbung). Sonst – und bei kleinen Lücken –
+    beginnt das Nächste sofort; nach dem Überspringen dann möglichst etwas Längeres."""
     if outcome not in ("gesendet", "uebersprungen", "ausgefallen"):
         raise ValueError(f"Unbekannter Ausgang: {outcome}")
-    cur = db.one("SELECT * FROM program_schedule WHERE status='laeuft'")
+    cur = db.one("""SELECT s.*, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0),
+                           COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s
+                    FROM program_schedule s LEFT JOIN videos v ON v.video_id=s.video_id WHERE s.status='laeuft'""")
     avoid: set[str] = set()
+    luecke = 0.0
+    if cur and linear and cur["kind"] not in NICHT_LINEAR + ("werbung",) and cur["started_at"]:
+        soll_ende = db.parse_ts(cur["started_at"]) + timedelta(seconds=max(0.0, _dauer(cur) - (cur["start_s"] or 0)))
+        luecke = (soll_ende - db.now()).total_seconds()
     if cur:
         with db.tx() as conn:
             conn.execute("UPDATE program_schedule SET status=?, ended_at=?, watched_s=? WHERE id=?",
                          (outcome, db.now_iso(), position, cur["id"]))
         if outcome == "ausgefallen" and error_code in (2, 100, 101, 150, 153):
             mark_unplayable(cur["video_id"])
-        if outcome == "uebersprungen":
+        if outcome == "uebersprungen" and cur["kind"] not in VIDEOTHEK_ARTEN:   # Regal: nur „weiter“, kein Urteil
             v = db.one("SELECT topics FROM videos WHERE video_id=?", (cur["video_id"],))
             avoid = set(json.loads(v["topics"] or "[]")) if v else set()
     if outcome != "gesendet":
         # das Verhalten hat sich geändert → Rest neu planen; das Danach bleibt, wenn es thematisch woanders liegt
         discard_planned(keep_next=True, avoid_topics=avoid)
-    fill()
+    gefuellt = luecke >= LUECKE_MIN_S and _luecke_fuellen(luecke, retro)
+    lang_zuerst = False
+    if outcome == "uebersprungen" and not gefuellt:
+        # nach dem Überspringen nicht gleich das nächste Kurzvideo: ein kurzes freies „Danach“ weicht
+        nxt = db.one("""SELECT s.id, s.kind, v.duration_s FROM program_schedule s JOIN videos v ON v.video_id=s.video_id
+                        WHERE s.status='geplant' ORDER BY s.id LIMIT 1""")
+        if not nxt or (nxt["kind"] not in FESTE_ARTEN + ("eilmeldung",) and (nxt["duration_s"] or 0) < LANG_S):
+            if nxt:
+                with db.tx() as conn:
+                    conn.execute("UPDATE program_schedule SET status='verworfen' WHERE id=?", (nxt["id"],))
+            lang_zuerst = True
+    fill(lang_zuerst=lang_zuerst)
     _verify_upcoming()
     _promote_next()
     fill()
@@ -1083,8 +1240,8 @@ def advance(outcome: str, position: float | None = None, error_code: int | None 
 def program_view() -> dict:
     """Programm für die Oberfläche: laufende Sendung, konkrete Vorschau und die Sendeplätze bis Sendeschluss."""
     rs = db.rows(
-        """SELECT s.id, s.video_id, s.kind, s.reason, s.status, s.started_at, s.start_s, s.block, s.ansage, v.title,
-                  v.channel_title, v.duration_s, v.format, v.thumbnail, v.topics, v.published_at, v.channel_id,
+        """SELECT s.id, s.video_id, s.kind, s.reason, s.status, s.started_at, s.start_s, s.laenge_s, s.block, s.ansage, v.title,
+                  v.channel_title, CASE WHEN s.laenge_s IS NULL THEN v.duration_s ELSE MIN(COALESCE(v.duration_s, 0), COALESCE(s.start_s, 0) + s.laenge_s) END AS duration_s, v.format, v.thumbnail, v.topics, v.published_at, v.channel_id,
                   c.kind AS channel_kind, c.status AS channel_status
            FROM program_schedule s JOIN videos v ON v.video_id=s.video_id
            LEFT JOIN channels c ON c.channel_id=v.channel_id
@@ -1102,6 +1259,8 @@ def program_view() -> dict:
         t = max(t, start + timedelta(seconds=max(0, _dauer(r) - (r["start_s"] or 0))))
         if r["kind"] == "eilmeldung" and not r["duration_s"]:
             r["live_max_s"] = LIVE_MAX_S
+        if r.get("laenge_s"):                          # Lückenfüller: endet genau, wenn die nächste Sendung beginnt
+            r["bis"] = (start + timedelta(seconds=max(0, _dauer(r) - (r["start_s"] or 0)))).isoformat(timespec="seconds")
         items.append(r)
     current = items[0] if items and items[0]["status"] == "laeuft" else None
     upcoming = items[1:] if current else items
@@ -1127,7 +1286,31 @@ def program_view() -> dict:
                        for d in active_directives(now)],
         "sendeverwaltung": _sendeverwaltung_anzeige(),
         "eilmeldung": _eilmeldung_anzeige(),
+        "kassette": _kassette_anzeige(current),
     }
+
+
+_KASSETTE_CACHE: dict = {}
+
+
+def _kassette_anzeige(current: dict | None) -> dict | None:
+    """Läuft eine Serien-Kassette aus dem Regal: alle Folgen der Staffel zum direkten Auswählen."""
+    if not current or current["kind"] != "film" or "· Staffel" not in (current["reason"] or ""):
+        return None
+    try:
+        r = db.one("SELECT schluessel, staffel FROM serien_folgen WHERE video_id=?", (current["video_id"],))
+        if not r:
+            return None
+        kid = f"serie:{r['schluessel']}:{r['staffel']}"
+        alt = _KASSETTE_CACHE.get(kid)
+        if not alt or (datetime.now() - alt[0]).total_seconds() > 300:
+            s, folgen = serien.kassette_folgen(kid)
+            alt = _KASSETTE_CACHE[kid] = (datetime.now(), {
+                "id": kid, "name": s["name"], "staffel": r["staffel"],
+                "folgen": [{"video_id": f["video_id"], "folge": f["folge"]} for f in folgen]})
+        return {**alt[1], "aktuell": current["video_id"]}
+    except Exception:   # die Programmansicht darf daran nie scheitern
+        return None
 
 
 def _spaeter(t: datetime, labels: dict) -> list[dict]:

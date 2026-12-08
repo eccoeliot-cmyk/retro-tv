@@ -58,6 +58,12 @@ VORSPANN_SUCHEN = [
     "VHS Intro Freigegeben ab", "VHS Vorspann 80er FSK", "VHS Vorspann 90er FSK",
 ]
 TRAILER_SUCHEN = ["Trailer {jahr} deutsch", "Kinotrailer {jahr} deutsch"]
+# 90er-Werbung: füllt im Retro-Fernseher (Röhre + Antenne) die Zeit bis zur nächsten geplanten Sendung
+WERBUNG_SUCHEN = ["90er Werbung", "Werbung 90er Jahre", "Werbeblock 90er", "TV Werbung 1990er", "Werbung 1995",
+                  "Werbung 1993", "Werbung 1997", "Werbespots 90er", "Werbepause 90er", "Werbung 1991", "Werbung 1999"]
+WERBUNG_ZIEL = 12
+WERBUNG_MIN_S = 120             # einzelne Spots taugen nicht – gesucht sind Zusammenschnitte
+WERBUNG_NICHT = re.compile(r"(?i)reaktion|reagier|reaction|analyse|erklärt|doku|podcast|parodie|verarsche")
 
 FILM_HINWEISE = ("ganzer film", "ganze film", "spielfilm", "kinofilm", "full movie", "film deutsch", "film auf deutsch",
                  "komplettfilm", "in voller länge", "ganzer kinofilm", "film in voller länge")
@@ -248,6 +254,14 @@ def ist_vorspann(d: dict) -> bool:
     return ("fsk" in t or "freigegeben ab" in t) and ("vhs" in t or "vorspann" in t or "intro" in t or "ansage" in t)
 
 
+def ist_werbung(d: dict) -> bool:
+    """Zusammenschnitt deutscher Fernsehwerbung aus den 90ern („90er Werbung“, „Werbeblock 1995“ …)."""
+    t = (d.get("title") or "").lower()
+    return (_abspielbar(d) and (d.get("duration_s") or 0) >= WERBUNG_MIN_S
+            and bool(re.search(r"werbung|werbeblock|werbespot|werbepause", t))
+            and bool(re.search(r"\b90er|neunziger|\b199\d\b|\b9\d er", t)) and not WERBUNG_NICHT.search(t))
+
+
 def ist_trailer(d: dict) -> bool:
     t = _low(d)
     return (_abspielbar(d) and TRAILER_MIN_S <= (d.get("duration_s") or 0) <= TRAILER_MAX_S and "trailer" in t
@@ -394,7 +408,12 @@ def aufnehmen(details: list[dict], quelle: str) -> int:
         for d in details:
             if d.get("channel_id") in gesperrt:
                 continue
-            if ist_film(d, d.get("channel_id") in filmkanaele):
+            if conn.execute("SELECT 1 FROM videos WHERE video_id=? AND exclude_reason IN ('nicht abspielbar',"
+                            "'nicht mehr verfügbar')", (d["video_id"],)).fetchone():
+                continue                         # einmal gelöscht/nicht abspielbar: kommt nicht wieder ins Regal
+            if ist_werbung(d):
+                art = "werbung"
+            elif ist_film(d, d.get("channel_id") in filmkanaele):
                 if ist_koeder(d.get("title")):
                     _kanal_zaehlen(conn, d.get("channel_id"), d.get("channel_title"), koeder=1)
                     gesperrt = gesperrte_kanaele() if conn.execute(
@@ -497,6 +516,10 @@ def naechste_suche() -> dict | None:
         q = next((q for q in VORSPANN_SUCHEN if q not in ruhe), None)
         if q:
             return {"art": "vorspann", "query": q, "duration": None}
+    if _anzahl("SELECT COUNT(*) AS n FROM videothek_beiwerk WHERE art='werbung'") < WERBUNG_ZIEL:
+        q = next((q for q in WERBUNG_SUCHEN if q not in ruhe), None)
+        if q:
+            return {"art": "werbung", "query": q, "duration": None}
     # Trailer: Jahre der Filme, zu denen es noch keine zwei Trailer (± 2 Jahre) gibt – ab 6 Filmen im Regal
     if filme >= 6:
         jahre = [r["jahr"] for r in db.rows("SELECT jahr, COUNT(*) AS n FROM videothek_filme WHERE jahr IS NOT NULL "
@@ -1381,6 +1404,58 @@ def regal() -> list[dict]:
              "bild": (r["thumbnail"] or "").replace("mqdefault", "hqdefault") or None} for r in rows]
 
 
+ZUFALL_MIN_NOTE = 6.5
+ZUFALL_MIN_STIMMEN = 50          # weniger Stimmen: die Note sagt noch nichts
+ZUFALL_NICHT = re.compile(r"(?i)doku|dokumentation|documentary|reportage|making.?of")
+# Interessen aus dem Sehverhalten → passende Film-Genres
+ZUFALL_GENRES = {"comedy": ("Komödie",), "true_crime": ("Krimi", "Thriller"), "recht_justiz": ("Krimi", "Drama"),
+                 "investigativ": ("Thriller", "Krimi"), "militaergeschichte": ("Krieg",), "kalter_krieg": ("Krieg", "Thriller"),
+                 "antike": ("Abenteuer",), "anime_sci_fi": ("Science-Fiction", "Animation", "Fantasy"),
+                 "wissenschaft": ("Science-Fiction",), "ki_technik": ("Science-Fiction",), "games": ("Action", "Fantasy"),
+                 "weltpolitik": ("Drama",), "us_politik": ("Drama", "Thriller")}
+
+
+def _note(f: dict) -> float | None:
+    if f.get("imdb") is not None and (f.get("imdb_stimmen") or 0) >= ZUFALL_MIN_STIMMEN:
+        return f["imdb"]
+    if f.get("tmdb") is not None and (f.get("tmdb_stimmen") or 0) >= ZUFALL_MIN_STIMMEN:
+        return f["tmdb"]
+    return None
+
+
+def zufall() -> dict | None:
+    """Taste ZUFALL: ein Spielfilm aus dem Regal (keine Serie, keine Doku), Note ab 6,5, noch nicht gesehen –
+    Genres, die zu deinen Interessen und den bisher gesehenen Filmen passen, kommen öfter dran."""
+    from . import sehverzeichnis
+    from .profile import compute
+    filme = regal()
+    gesehen = set(sehverzeichnis.gesehen(db.rows))
+    gesehen |= {r["video_id"] for r in db.rows("SELECT video_id FROM videothek_filme WHERE gespielt > 0")}
+    gewicht: dict[str, float] = {}
+    try:
+        w = compute().weights
+    except Exception:
+        w = {}
+    for thema, genres in ZUFALL_GENRES.items():
+        for g in genres:
+            gewicht[g] = gewicht.get(g, 0.0) + (w.get(thema) or 0.0) / len(genres)
+    for f in filme:
+        if f["id"] in gesehen and f["genre"]:
+            gewicht[f["genre"]] = gewicht.get(f["genre"], 0.0) + 0.5
+    pool, gew = [], []
+    for f in filme:
+        note = _note(f)
+        if (f["id"] in gesehen or note is None or note < ZUFALL_MIN_NOTE or not f["genre"]
+                or ZUFALL_NICHT.search(f["titel"] or "")):
+            continue
+        pool.append(f)
+        gew.append((1.0 + gewicht.get(f["genre"], 0.0)) * (note - 6.0))
+    if not pool:
+        return None
+    f = random.choices(pool, weights=gew)[0]
+    return {"id": f["id"], "titel": f["titel"], "jahr": f["jahr"], "genre": f["genre"], "note": _note(f)}
+
+
 def verlorene_cover_freigeben() -> int:
     """Beim Start: Steht ein Cover in der Datenbank, die Datei fehlt aber (anderer Datenordner, Windows-Virtualisierung,
     von Hand gelöscht), wird es wieder als „ohne Cover“ geführt – die Takte laden es dann neu."""
@@ -1445,6 +1520,29 @@ def beiwerk(film: dict) -> list[dict]:
     return out + gewaehlt
 
 
+def werbung(sekunden: float) -> list[dict]:
+    """90er-Werbung für eine Lücke von `sekunden`: am liebsten ein Zusammenschnitt, der allein reicht (er wird
+    abgebrochen, sobald die nächste Sendung beginnt), sonst mehrere hintereinander. Wenig Gespieltes zuerst.
+    → [{video_id, start_s, laenge_s}]"""
+    alle = db.rows("SELECT b.video_id, b.gespielt, v.duration_s FROM videothek_beiwerk b JOIN videos v ON v.video_id=b.video_id "
+                   "WHERE b.art='werbung' AND v.embeddable=1 AND v.blocked_here=0 "
+                   "AND COALESCE(v.exclude_reason,'') NOT IN ('nicht abspielbar','nicht mehr verfügbar')")
+    out: list[dict] = []
+    rest = float(sekunden)
+    frei = sorted(alle, key=lambda r: (r["gespielt"], random.random()))
+    while rest >= 20 and frei:
+        lang = [r for r in frei if (r["duration_s"] or 0) >= rest]
+        r = lang[0] if lang else max(frei, key=lambda r: r["duration_s"] or 0)
+        frei.remove(r)
+        dauer = float(r["duration_s"] or 0)
+        laenge = min(dauer, rest)
+        # mittendrin einsteigen, damit nicht jedes Mal dieselben Spots kommen
+        start = random.uniform(0, dauer - laenge) if dauer - laenge > 60 else 0.0
+        out.append({"video_id": r["video_id"], "start_s": round(start), "laenge_s": round(laenge)})
+        rest -= laenge
+    return out
+
+
 def gespielt(video_ids: list[str]) -> None:
     with db.tx() as conn:
         for vid in video_ids:
@@ -1506,6 +1604,7 @@ Genre zu der Zeit. Keine Werbesprache, keine Links, keine Emojis."""
 KI_BLICKWINKEL = ["die Zeit, in der der Film entstand", "die Schauspieler", "die Regie", "Kino damals",
                   "der Film im Fernsehen", "das Genre in dieser Zeit", "Videothek und VHS-Zeit"]
 _KI_TEXTE: dict[str, str] = {}
+KI_VERSUCHE = 3
 
 
 def ki_text(video_id: str) -> str | None:
@@ -1528,8 +1627,12 @@ def ki_text(video_id: str) -> str | None:
     beschreibung = re.sub(r"https?://\S+", "", f["description"] or "").strip()[:1200]
     if beschreibung:
         angaben["beschreibung_des_uploads"] = beschreibung
-    r = llm.chat_json(KI_SYSTEM, json.dumps(angaben, ensure_ascii=False), timeout=90)
-    text = r.get("text") if isinstance(r, dict) else None
+    text = None
+    for _ in range(KI_VERSUCHE):           # das Modell liefert ab und zu kein sauberes JSON: noch einmal fragen
+        r = llm.chat_json(KI_SYSTEM, json.dumps(angaben, ensure_ascii=False), timeout=90)
+        text = r.get("text") if isinstance(r, dict) else None
+        if isinstance(text, str) and text.strip():
+            break
     if not isinstance(text, str) or not text.strip():
         return None
     text = re.sub(r"https?://\S+", "", text).strip()[:1200]

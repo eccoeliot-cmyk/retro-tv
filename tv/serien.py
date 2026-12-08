@@ -26,6 +26,12 @@ FOLGE_MAX_S = 100 * 60
 SERIE_MIN_FOLGEN = 3
 STAFFEL_MAX_S = 24 * 3600        # Staffel-Video: eine ganze Staffel in einem Video (länger als FOLGE_MAX_S)
 KASSETTE_MIN_FOLGEN = 2
+# Videothek-Regal: nur Spielserien – keine Shows, Dokus, Reportagen (auf den Sendern laufen sie trotzdem weiter)
+KEINE_SPIELSERIE = re.compile(
+    r"(?i)\bshow\b|stand.?up|\broast|wrestling|robot wars|wipeout|takeshi|silent library|funny videos|prank|\bquiz|"
+    r"\btalk|interview|magazin|crimetime|podcast|let.?s play|compilation|\blive\b|\bdoku|dokumentation|reportage|"
+    r"reisebericht|terra x")
+DOKU_TITEL = re.compile(r"(?i)\bdoku|dokumentation|reportage|reisebericht")
 SUCHE_ABSTAND_H = 1
 SUCHE_ABSTAND_LEER_MIN = 15      # brachte die letzte Suche nichts, kommt die nächste Serie schon bald dran
 SUCHEN_PRO_TAG = 20              # 2000 Einheiten
@@ -40,6 +46,7 @@ JAHRZEHNT_FAKTOR = {1960: 3.0, 1970: 3.0, 1980: 2.5, 1990: 1.5, 2000: 0.6, 2010:
 KANAL_REGEL = 2                  # 2: im Kanal auch weitere Serien mit mindestens SERIE_MIN_FOLGEN Folgen
 OHNE_SUCHE = {"Seifenoper", "Zeichentrickserie"}   # tägliche Soaps und Trickserien: selten ganze, lange Folgen
 JAHRZEHNTE = (1960, 1970, 1980, 1990, 2000, 2010)
+AKTUELL_UNBEKANNT = 1990         # „aktuell_zuerst“: Serie ohne Wikipedia-Jahrzehnt zählt wie eine aus den 90ern
 VORSCHLAG_NEU_TAGE = 30          # Wikipedia-Listen monatlich auffrischen
 WIKI_KATEGORIEN = ("Kriminal-Fernsehserie", "Sitcom", "Comedy-Fernsehserie", "Actionfernsehserie",
                    "Familienfernsehserie", "Science-Fiction-Fernsehserie", "Abenteuer-Fernsehserie", "Mystery-Fernsehserie",
@@ -278,7 +285,7 @@ def alle() -> dict[str, dict]:
     """Serien mit mindestens drei abspielbaren Folgen: {schluessel: {name, folgen: [...], sender: {...}, ...}}."""
     rows = db.rows(
         """SELECT f.video_id, f.schluessel, f.name, f.staffel, f.folge, f.sender, v.duration_s, v.topics, v.format,
-                  v.thumbnail, v.channel_title, v.views
+                  v.thumbnail, v.channel_title, v.views, v.title
            FROM serien_folgen f JOIN videos v ON v.video_id=f.video_id
            WHERE v.embeddable=1 AND v.blocked_here=0 AND v.duration_s BETWEEN ? AND ?
              AND COALESCE(v.exclude_reason,'') NOT IN ('nicht abspielbar','nicht mehr verfügbar')
@@ -287,7 +294,11 @@ def alle() -> dict[str, dict]:
     serien: dict[str, dict] = {}
     for r in rows:
         s = serien.setdefault(r["schluessel"], {"schluessel": r["schluessel"], "namen": Counter(), "folgen": [],
-                                                "sender": set(), "themen": Counter(), "formate": Counter(), "_da": set()})
+                                                "sender": set(), "themen": Counter(), "formate": Counter(), "_da": set(),
+                                                "kanaele": set(), "doku_titel": 0})
+        s["kanaele"].add(r["channel_title"] or "")
+        if DOKU_TITEL.search(r["title"] or ""):
+            s["doku_titel"] += 1
         s["namen"][r["name"]] += 1
         if r["sender"]:
             s["sender"].add(r["sender"])
@@ -299,7 +310,7 @@ def alle() -> dict[str, dict]:
         s["_da"].add((r["staffel"], r["folge"]))
         s["folgen"].append({"video_id": r["video_id"], "staffel": r["staffel"], "folge": r["folge"],
                             "dauer_s": r["duration_s"], "bild": r["thumbnail"], "kanal": r["channel_title"]})
-    vorschlaege = {r["schluessel"]: r for r in db.rows("SELECT schluessel, name, kategorien FROM serien_vorschlaege")}
+    vorschlaege = {r["schluessel"]: r for r in db.rows("SELECT schluessel, name, kategorien, jahrzehnt FROM serien_vorschlaege")}
     out = {}
     for k, s in serien.items():
         if len(s["folgen"]) < SERIE_MIN_FOLGEN:
@@ -308,10 +319,22 @@ def alle() -> dict[str, dict]:
         s.pop("_da")
         vs = vorschlaege.get(k)
         s["kategorien"] = set(json.loads(vs["kategorien"] or "[]")) if vs else None
+        s["jahrzehnt"] = vs["jahrzehnt"] if vs else None
         if vs:
             s["name"] = vs["name"]
         out[k] = s
     return out
+
+
+def spielserie(s: dict) -> bool:
+    """Gehört die Serie ins Videothek-Regal? Erzählte Serien und in der Wikipedia geführte Doku-Reihen –
+    keine Shows, Spielshows, Stand-up, unbekannten Dokus oder Reportagen."""
+    if s.get("kategorien"):                            # aus der Wikipedia bekannt: nur deren Kategorien zählen
+        return not any("show" in k.lower() or "reality" in k.lower() for k in s["kategorien"])
+    if KEINE_SPIELSERIE.search(" ".join([s.get("name") or "", *sorted(s.get("kanaele") or ())])):
+        return False
+    folgen = len(s.get("folgen") or ()) or 1
+    return s.get("doku_titel", 0) * 2 < folgen          # meist Doku/Reportage im Titel (eine „Die Reportage“-Folge reicht nicht)
 
 
 def passt(prof: dict, s: dict) -> bool:
@@ -398,8 +421,11 @@ def naechste_folge(prof: dict, conn=None) -> dict | None:
                                             (prof["id"], (db.now() - timedelta(hours=12)).isoformat(timespec="seconds")))}
     frei = [s for s in frei if s["schluessel"] not in kuerzlich] or frei
     if frei:
-        # von vorn beginnen können (erste Folge da) und viele Folgen zuerst
-        frei.sort(key=lambda s: (-(s["folgen"][0]["staffel"] == 1 and s["folgen"][0]["folge"] <= 2), -len(s["folgen"])))
+        # von vorn beginnen können (erste Folge da) und viele Folgen zuerst; „aktuell_zuerst“ (Seriensender):
+        # jüngere Serien vor älteren (Jahrzehnt aus der Wikipedia, unbekannt zählt wie die 90er)
+        aktuell = isinstance(prof["serie"], dict) and prof["serie"].get("aktuell_zuerst")
+        frei.sort(key=lambda s: (-(s["folgen"][0]["staffel"] == 1 and s["folgen"][0]["folge"] <= 2),
+                                 -(s.get("jahrzehnt") or AKTUELL_UNBEKANNT) if aktuell else 0, -len(s["folgen"])))
         s = random.choice(frei[:3])
         return ergebnis(s, danach(s, 0, 0))
     # alles lief schon: die am längsten beendete Serie wieder von vorn
@@ -574,6 +600,8 @@ def kassetten() -> list[dict]:
     covers = {(r["schluessel"], r["staffel"]): r for r in db.rows("SELECT * FROM serien_cover WHERE datei IS NOT NULL")}
     out = []
     for k, s in alle().items():
+        if not spielserie(s):
+            continue                                  # Show/Doku: läuft auf den Sendern, steht aber nicht im Regal
         staffeln: dict[int, list[dict]] = {}
         for f in s["folgen"]:
             staffeln.setdefault(f["staffel"], []).append(f)
@@ -588,6 +616,9 @@ def kassetten() -> list[dict]:
                         "bild": (folgen[0]["bild"] or "").replace("mqdefault", "hqdefault") or None})
     da = {(k["id"].split(":")[1], k["staffel"]) for k in out}
     for r in staffelvideos():
+        if not spielserie({"name": r["name"], "kanaele": {r["channel_title"] or ""},
+                           "doku_titel": int(bool(DOKU_TITEL.search(r["title"] or "")))}):
+            continue
         if (r["schluessel"], r["staffel"]) in da:
             continue                                  # Folgen einzeln vorhanden: die Kassette mit Folgen genügt
         da.add((r["schluessel"], r["staffel"]))
@@ -603,7 +634,8 @@ def kassetten() -> list[dict]:
 def staffelvideos() -> list[dict]:
     """Abspielbare Staffel-Videos, je Serie und Staffel das meistgesehene."""
     rows = db.rows(
-        """SELECT s.video_id, s.schluessel, s.name, s.staffel, v.duration_s, v.thumbnail FROM serien_staffelvideos s
+        """SELECT s.video_id, s.schluessel, s.name, s.staffel, v.duration_s, v.thumbnail, v.channel_title, v.title
+           FROM serien_staffelvideos s
            JOIN videos v ON v.video_id=s.video_id
            WHERE v.embeddable=1 AND v.blocked_here=0 AND v.duration_s > ? AND v.duration_s <= ?
              AND COALESCE(v.exclude_reason,'') NOT IN ('nicht abspielbar','nicht mehr verfügbar')

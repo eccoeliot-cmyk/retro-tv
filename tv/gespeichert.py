@@ -80,7 +80,10 @@ def _aufbereiten(r) -> dict:
 
 
 def liste() -> list[dict]:
-    return [_aufbereiten(r) for r in db.rows("SELECT * FROM gespeichert ORDER BY gespeichert DESC")]
+    return [_aufbereiten(r) for r in db.rows(
+        "SELECT g.* FROM gespeichert g LEFT JOIN videos v ON v.video_id=g.video_id "
+        "WHERE COALESCE(v.exclude_reason,'') NOT IN ('nicht abspielbar','nicht mehr verfügbar') "
+        "ORDER BY g.gespeichert DESC")]
 
 
 def loeschen(eintrag_id: int) -> bool:

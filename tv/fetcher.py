@@ -56,6 +56,8 @@ THEMEN_VORRAT_MIN = 40      # weniger passende Videos → Thema eines Themensend
 # damit ein Sender nicht leer bleibt, nur weil das Tagesbudget schon von anderen Suchwegen verbraucht ist
 THEMEN_RESERVE = 600        # Einheiten pro Tag (= 6 Suchen) zusätzlich zum Suchbudget
 THEMEN_ABSTAND_MIN = 30     # je Thema höchstens eine Nachschub-Suche pro halbe Stunde
+THEMEN_LEER = 10            # so wenig passende Videos: der Sender ist praktisch leer → öfter suchen
+THEMEN_LEER_ABSTAND_MIN = 5
 KONTINGENT_GRENZE = 9000    # nie über diese Tagesmenge (von 10.000) hinaus
 
 
@@ -240,6 +242,7 @@ class Fetcher:
             n = db.one("SELECT COUNT(*) AS n FROM videos WHERE status='geeignet' AND topics LIKE ?", (f'%"{t}"%',))["n"]
             if n < THEMEN_VORRAT_MIN:
                 bestand[t] = n
+        self._knapp_bestand = bestand
         return sorted(bestand, key=bestand.get)
 
     def _themen_nachschub(self) -> bool:
@@ -247,20 +250,33 @@ class Fetcher:
         (aus der eigenen Reserve). Gesucht wird mit den Suchbegriffen des passenden Interesses."""
         budget = int(load_config().get("daily_search_budget", 3000))
         kosten = youtube.QUOTA_COST["search"]
-        if (youtube.quota_used("search") + kosten > budget + THEMEN_RESERVE
-                or youtube.quota_used() + kosten > KONTINGENT_GRENZE):
+        if youtube.quota_used() + kosten > KONTINGENT_GRENZE:
             return False
-        seit = (db.now() - timedelta(minutes=THEMEN_ABSTAND_MIN)).isoformat(timespec="seconds")
+        knapp = self.knappe_themen()
+        # Die Reserve gehört den Themensendern allein: Videothek- und Seriensuchen dürfen sie nicht aufbrauchen
+        heute = (db.now() - timedelta(hours=24)).isoformat(timespec="seconds")
+        eigene = sum(int(r["units"] or kosten) for r in db.rows(
+            f"SELECT units FROM search_runs WHERE path='interesse' AND ts>=? AND interest_id IN "
+            f"({','.join('?' * len(knapp)) or 'NULL'})", (heute, *knapp)))
+        if youtube.quota_used("search") + kosten > budget + THEMEN_RESERVE and eigene + kosten > THEMEN_RESERVE:
+            return False
         tag = (db.now() - timedelta(hours=QUERY_COOLDOWN_H["interesse"])).isoformat(timespec="seconds")
         interessen = {it.id: it for it in load_interests()}
-        for thema in self.knappe_themen():
+        for thema in knapp:
             it = interessen.get(thema)
             if not it:
                 continue
+            leer = getattr(self, "_knapp_bestand", {}).get(thema, THEMEN_LEER) < THEMEN_LEER
+            abstand = THEMEN_LEER_ABSTAND_MIN if leer else THEMEN_ABSTAND_MIN
+            seit = (db.now() - timedelta(minutes=abstand)).isoformat(timespec="seconds")
             if db.one("SELECT 1 AS x FROM search_runs WHERE interest_id=? AND ts>=?", (thema, seit)):
                 continue
             schon = {r["query"] for r in db.rows("SELECT query FROM search_runs WHERE interest_id=? AND ts>=?", (thema, tag))}
-            frei = [q for q in list(it.queries) + list(it.related) if q not in schon]
+            begriffe = list(it.queries) + list(it.related)
+            if thema == "musikclips":                 # Clips der Künstler, die du gern hörst, zuerst
+                from . import musik
+                begriffe = musik.suchbegriffe() + begriffe
+            frei = [q for q in begriffe if q not in schon]
             if not frei:
                 continue
             self._run_search("interesse", {"query": frei[0], "interest_id": thema})
